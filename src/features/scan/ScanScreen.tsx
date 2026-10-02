@@ -23,6 +23,7 @@ export default function ScanScreen() {
     meal,
     date,
     apiKey: settings.geminiApiKey,
+    aiConsented: settings.aiConsentAt !== null,
     // Back to wherever the camera was opened from (Today, Eat…), or the food log.
     onClose: () => (location.key !== 'default' ? navigate(-1) : navigate('/eat', { replace: true })),
     onSwitch: (m: ScanMode) => navigate(`/scan/${m}${location.search}`, { replace: true }),

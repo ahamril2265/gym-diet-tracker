@@ -43,6 +43,9 @@ export const router = createBrowserRouter([
     HydrateFallback: BootFallback,
     ErrorBoundary: RouteError,
     children: [
+      // Public pages (no onboarding needed): /privacy is also the privacy-policy URL for app stores.
+      { path: 'privacy', lazy: async () => ({ Component: (await import('../features/legal/LegalScreens')).PrivacyScreen }) },
+      { path: 'about', lazy: async () => ({ Component: (await import('../features/legal/LegalScreens')).AboutScreen }) },
       {
         path: 'onboarding',
         loader: redirectIfOnboarded,

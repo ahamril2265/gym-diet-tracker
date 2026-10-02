@@ -3,7 +3,8 @@ import { normalizeBarcode } from './barcode'
 /*
  * Continuous barcode scanning from a playing <video>. Uses the native BarcodeDetector where it supports
  * EAN/UPC (Chrome on Android), otherwise ZXing (e.g. iOS Safari), which is only downloaded when needed.
- * Every hit is checksum-validated, so misreads never trigger a lookup.
+ * Every hit is checksum-validated, so misreads never trigger a lookup. Frames are sampled ~7×/s
+ * (native) or 5×/s (ZXing, which is heavier) — fast enough to feel instant, light on the battery.
  */
 
 const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e'] as const
@@ -61,7 +62,7 @@ export async function startScanner(video: HTMLVideoElement, onCode: (code: strin
       } catch {
         // Frame not ready; try again next tick.
       }
-      if (!stopped && !fired) timer = setTimeout(tick, 120)
+      if (!stopped && !fired) timer = setTimeout(tick, 150)
     }
     void tick()
     return {
@@ -87,7 +88,7 @@ export async function startScanner(video: HTMLVideoElement, onCode: (code: strin
     [BarcodeFormat.UPC_A]: 'upc_a',
     [BarcodeFormat.UPC_E]: 'upc_e',
   }
-  const reader = new BrowserMultiFormatOneDReader(hints as Map<never, never>, { delayBetweenScanAttempts: 120 })
+  const reader = new BrowserMultiFormatOneDReader(hints as Map<never, never>, { delayBetweenScanAttempts: 200 })
   const controls = await reader.decodeFromVideoElement(video, (result) => {
     if (result) hit(result.getText(), zxingFormat[result.getBarcodeFormat()])
   })

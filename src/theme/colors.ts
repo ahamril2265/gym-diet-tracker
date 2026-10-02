@@ -1,6 +1,6 @@
 /**
- * Design tokens. Theme: Flame Hashira — golden flame hair with crimson tips, the white flame-hem haori,
- * and the charred black of the corps uniform. Tailwind reads these (tailwind.config.ts) and so do the
+ * Design tokens. Theme: "Ember" — golden flame with crimson tips, a white flame-hem border and warm
+ * charred blacks. Tailwind reads these (tailwind.config.ts) and so do the
  * charts, so there is one source of truth for every colour.
  * All text/background pairs are ≥ 4.5:1 (flame-deep is decorative only, never behind text).
  */

@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Download, FileSpreadsheet, HardDrive, Share2, Upload } from 'lucide-react'
+import { Download, FileSpreadsheet, HardDrive, Share2, Trash2, Upload } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { BottomSheet } from '../../components/BottomSheet'
@@ -7,6 +7,7 @@ import { Button } from '../../components/Button'
 import { RadioCard } from '../../components/RadioCard'
 import { createBackup, exportCsv, parseBackup, restoreBackup, type Backup, type CsvKind, type TableName } from '../../db/backup'
 import { db } from '../../db/db'
+import { wipeAllData } from '../../db/wipe'
 import { toISODate } from '../../lib/date'
 import { canShareFile, downloadBlob, formatBytes } from '../../lib/download'
 
@@ -52,6 +53,7 @@ export function DataCard() {
   const [storage, setStorage] = useState<{ usage: number; persisted: boolean } | null>(null)
   const [lastBackup, setLastBackup] = useState(readLastBackup)
   const [pending, setPending] = useState<{ backup: Backup; counts: Partial<Record<TableName, number>> } | null>(null)
+  const [deleting, setDeleting] = useState(false)
 
   const refreshStorage = async () => {
     try {
@@ -211,11 +213,20 @@ export function DataCard() {
         </label>
       </div>
 
+      <div className="flex flex-col gap-2">
+        <h3 className="text-[13px] font-extrabold uppercase tracking-[0.08em] text-muted">Delete</h3>
+        <Button variant="surface" className="self-start" icon={<Trash2 size={18} aria-hidden="true" />} onClick={() => setDeleting(true)}>
+          Delete all my data…
+        </Button>
+      </div>
+
       {message && (
         <p role="status" className="text-[13px] font-semibold text-muted">
           {message}
         </p>
       )}
+
+      <DeleteAllSheet open={deleting} onClose={() => setDeleting(false)} />
 
       <RestoreSheet
         pending={pending}
@@ -297,6 +308,53 @@ function RestoreSheet({
           </Button>
         </div>
       )}
+    </BottomSheet>
+  )
+}
+
+/** Erases everything this app keeps on the phone, after an explicit second tap. */
+function DeleteAllSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  return (
+    <BottomSheet open={open} onClose={onClose} title="Delete all your data?">
+      <div className="flex flex-col gap-4 p-4">
+        <p className="text-[14px] text-muted">
+          This permanently removes everything the app keeps on this phone: your profile, workouts, food log, weigh-ins,
+          measurements, progress photos, routines, your Gemini key and your consents. It can’t be undone.
+        </p>
+        <p className="text-[14px] text-muted">
+          Want a copy first? Close this and tap <strong className="text-fg">Download backup</strong>. Backups you already
+          saved elsewhere aren’t touched.
+        </p>
+        {error && (
+          <p role="alert" className="text-[13px] font-semibold text-danger">
+            {error}
+          </p>
+        )}
+        <Button
+          block
+          variant="danger"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true)
+            setError(null)
+            try {
+              await wipeAllData(db)
+              // A full reload clears every in-memory copy and starts at onboarding.
+              window.location.replace('/onboarding')
+            } catch (e) {
+              setError(`Couldn’t delete everything: ${(e as Error).message}. Try again, or clear this site’s data in your browser settings.`)
+              setBusy(false)
+            }
+          }}
+        >
+          {busy ? 'Deleting…' : 'Delete everything'}
+        </Button>
+        <Button block variant="surface" onClick={onClose} disabled={busy}>
+          Keep my data
+        </Button>
+      </div>
     </BottomSheet>
   )
 }

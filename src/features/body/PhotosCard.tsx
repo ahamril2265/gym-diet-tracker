@@ -1,12 +1,12 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Camera, Columns2, Images, Lock, Trash } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { BottomSheet } from '../../components/BottomSheet'
 import { Button } from '../../components/Button'
 import { cx } from '../../components/cx'
 import { Segmented } from '../../components/Segmented'
 import { Select } from '../../components/Select'
-import { addPhoto, deletePhoto } from '../../db/body'
+import { addPhoto, deletePhoto, setPhotoThumb } from '../../db/body'
 import { db } from '../../db/db'
 import type { BodyWeight, ISODate, PhotoPose, ProgressPhoto, WeightUnit } from '../../db/types'
 import { describeFailure } from '../../app/GlobalNotices'
@@ -48,8 +48,9 @@ export function PhotosCard({ unit }: { unit: WeightUnit }) {
     setBusy(true)
     setError(null)
     try {
-      // Keep plenty of detail for comparisons but cap the size (~200–400 KB each).
-      await addPhoto(pose, await compressImage(file, 1600, 0.85))
+      // Plenty of detail for side-by-side comparisons (~150–250 KB), plus a ~15 KB grid thumbnail.
+      const [full, thumb] = await Promise.all([compressImage(file, 1280, 0.82), compressImage(file, THUMB_DIM, 0.7)])
+      await addPhoto(pose, full, undefined, thumb)
     } catch (e) {
       setError(describeFailure(e)?.startsWith('Your phone is out of space') ? describeFailure(e) : 'That file couldn’t be saved as a photo.')
     } finally {
@@ -151,8 +152,21 @@ function FileButton({ capture, onFile, disabled, children }: { capture?: boolean
   )
 }
 
+const THUMB_DIM = 360
+
 function Thumb({ photo, onOpen }: { photo: ProgressPhoto; onOpen: () => void }) {
-  const url = useBlobUrl(photo.blob)
+  const url = useBlobUrl(photo.thumb ?? photo.blob)
+  // Photos saved before thumbnails existed get one the first time they're shown.
+  useEffect(() => {
+    if (photo.thumb) return
+    let cancelled = false
+    void compressImage(photo.blob, THUMB_DIM, 0.7)
+      .then((t) => (cancelled ? undefined : setPhotoThumb(photo.id, t)))
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [photo])
   return (
     <button
       type="button"
@@ -160,7 +174,7 @@ function Thumb({ photo, onOpen }: { photo: ProgressPhoto; onOpen: () => void }) 
       aria-label={`${POSE_LABEL[photo.pose]} photo, ${formatShortDate(fromISODate(photo.date))}`}
       className="aspect-[3/4] overflow-hidden rounded-btn-sm bg-surface-2"
     >
-      {url && <img src={url} alt="" className="h-full w-full object-cover" />}
+      {url && <img src={url} alt="" decoding="async" className="h-full w-full object-cover" />}
     </button>
   )
 }

@@ -57,7 +57,27 @@ export function dueReminders(
   return out
 }
 
-export type NotifySupport = 'granted' | 'default' | 'denied' | 'unsupported'
+/**
+ * When the reminder engine next needs to wake up: the earliest enabled reminder time still ahead
+ * today, else the next midnight (a new day resets which reminders were handled). `null` when every
+ * reminder is off, so nothing runs at all. Pure, so it's easy to test.
+ */
+export function nextReminderCheck(now: Date, reminders: Settings['reminders']): Date | null {
+  const kinds = (Object.keys(reminders) as ReminderKind[]).filter((k) => reminders[k].enabled)
+  if (kinds.length === 0) return null
+  const nowMin = now.getHours() * 60 + now.getMinutes()
+  const ahead = kinds.map((k) => minutesOf(reminders[k].time)).filter((m) => m > nowMin)
+  const at = new Date(now)
+  if (ahead.length > 0) {
+    const m = Math.min(...ahead)
+    at.setHours(Math.floor(m / 60), m % 60, 0, 0)
+  } else {
+    at.setHours(24, 0, 0, 0)
+  }
+  return at
+}
+
+export type NotifySupport ='granted' | 'default' | 'denied' | 'unsupported'
 
 export function notificationSupport(): NotifySupport {
   if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported'

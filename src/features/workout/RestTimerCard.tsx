@@ -12,7 +12,7 @@ const subscribe = (fn: () => void) => restTimer.subscribe(fn)
 export function RestTimerCard({ workoutId }: { workoutId: string }) {
   const state = useSyncExternalStore(subscribe, restTimer.get)
   const visible = state !== null && state.workoutId === workoutId
-  const now = useNow(250, visible && !state?.done)
+  const now = useNow(1000, visible && !state?.done, (state?.endAt ?? 0) + 500)
   if (!visible) return null
 
   const left = remainingMs(state, now)
@@ -57,7 +57,7 @@ export function RestTimerCard({ workoutId }: { workoutId: string }) {
         </IconButton>
       </div>
       <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
-        <div className="h-full rounded-full bg-accent transition-[width] duration-200 ease-linear" style={{ width: `${pct}%` }} />
+        <div className="h-full rounded-full bg-accent transition-[width] duration-1000 ease-linear" style={{ width: `${pct}%` }} />
       </div>
       {/* Announce only the end, not every second. */}
       <p className="sr-only" aria-live="assertive">

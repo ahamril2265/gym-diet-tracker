@@ -62,15 +62,19 @@ export async function deleteWeight(date: ISODate): Promise<void> {
  * Stores a progress photo on this device only. Also asks the browser to keep this site's storage
  * persistent, so photos aren't evicted when the phone is low on space.
  */
-export async function addPhoto(pose: PhotoPose, blob: Blob, date: ISODate = toISODate()): Promise<string> {
+export async function addPhoto(pose: PhotoPose, blob: Blob, date: ISODate = toISODate(), thumb?: Blob): Promise<string> {
   const id = uid()
-  await db.photos.add({ id, date, pose, blob, createdAt: Date.now() })
+  await db.photos.add({ id, date, pose, blob, ...(thumb ? { thumb } : {}), createdAt: Date.now() })
   try {
     await navigator.storage?.persist?.()
   } catch {
     // Not supported — photos are still saved.
   }
   return id
+}
+
+export async function setPhotoThumb(id: string, thumb: Blob): Promise<void> {
+  await db.photos.update(id, { thumb })
 }
 
 export async function deletePhoto(id: string): Promise<void> {

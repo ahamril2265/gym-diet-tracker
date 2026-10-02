@@ -3,11 +3,12 @@ import { db } from '../db/db'
 import type { Settings } from '../db/types'
 import { planForDate } from './calc/schedule'
 import { toISODate } from './date'
-import { dueReminders, showReminderNotification, type DueReminder, type ReminderContext, type ReminderKind } from './reminders'
+import { dueReminders, nextReminderCheck, showReminderNotification, type DueReminder, type ReminderContext, type ReminderKind } from './reminders'
 
 /*
- * Runs while the app is open (or recently backgrounded): once a minute, when the app becomes visible,
- * and whenever relevant data changes. Web apps can't schedule alarms that fire while fully closed
+ * Runs while the app is open (or recently backgrounded): at the next reminder time (one timer, no
+ * polling, nothing at all while every reminder is off), when the app becomes visible, and whenever the
+ * relevant data changes. Web apps can't schedule alarms that fire while fully closed
  * without a push server, so missed reminders show as banners on Today the next time the app opens.
  */
 
@@ -72,9 +73,21 @@ async function readContext(): Promise<{ ctx: ReminderContext; reminders: Setting
   }
 }
 
+let wake: ReturnType<typeof setTimeout> | undefined
+
+/** One timer for the next moment a reminder can become due (or midnight), replacing any earlier one. */
+function scheduleWake(reminders: Settings['reminders'] | null) {
+  clearTimeout(wake)
+  const at = reminders && nextReminderCheck(new Date(), reminders)
+  if (!at) return
+  // Capped so a sleeping laptop or a clock change can't leave a stale far-off timer.
+  wake = setTimeout(() => void check(), Math.min(at.getTime() - Date.now() + 1000, 6 * 3600_000))
+}
+
 async function check() {
   const today = toISODate()
   const data = await readContext()
+  scheduleWake(data?.reminders ?? null)
   if (!data) {
     due = []
     return emit()
@@ -106,7 +119,6 @@ export function startReminderEngine() {
   started = true
   // Re-check whenever the data behind the reminders changes (a weigh-in, a workout, water…).
   liveQuery(readContext).subscribe({ next: () => void check(), error: () => {} })
-  window.setInterval(() => void check(), 60_000)
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void check()
   })

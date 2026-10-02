@@ -1,12 +1,10 @@
 import { Play } from 'lucide-react'
 import { ButtonLink } from '../../components/Button'
 import type { Workout } from '../../db/types'
-import { useNow } from '../../hooks/useNow'
-import { formatClock } from '../../lib/format'
+import { ElapsedClock } from './ElapsedClock'
 
 /** Shown on Today and Train while a workout is in progress. */
 export function ResumeCard({ workout }: { workout: Workout }) {
-  const now = useNow()
   return (
     <section
       aria-labelledby="resume-h"
@@ -20,7 +18,7 @@ export function ResumeCard({ workout }: { workout: Workout }) {
         <h2 id="resume-h" className="h-display mt-1 truncate text-[30px]">
           {workout.name}
         </h2>
-        <p className="num text-[14px] font-bold text-muted">{formatClock(now - workout.startedAt)}</p>
+        <p className="num text-[14px] font-bold text-muted"><ElapsedClock startedAt={workout.startedAt} /></p>
       </div>
       <ButtonLink to={`/workout/${workout.id}`} icon={<Play size={16} fill="currentColor" aria-hidden="true" />}>
         Resume

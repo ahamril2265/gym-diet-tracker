@@ -50,6 +50,10 @@ export interface Settings {
   lengthUnit: LengthUnit
   waterGoalGlasses: number
   geminiApiKey: string | null
+  /** When the user agreed to meal/label photos being sent to Google Gemini; `null` = not (or withdrawn). */
+  aiConsentAt: number | null
+  /** When the user confirmed they're 18 or older (required by Google's Gemini terms). */
+  adultConfirmedAt: number | null
   reminders: {
     workout: ReminderSetting
     weighIn: ReminderSetting
@@ -224,6 +228,8 @@ export interface ProgressPhoto {
   date: ISODate
   pose: PhotoPose
   blob: Blob
+  /** Small JPEG for the grid, so a screen of thumbnails doesn't decode full photos. Added lazily for older photos. */
+  thumb?: Blob
   createdAt: number
 }
 

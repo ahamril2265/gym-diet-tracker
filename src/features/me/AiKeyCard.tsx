@@ -1,4 +1,4 @@
-import { CircleCheck, Eye, EyeOff, KeyRound, TriangleAlert } from 'lucide-react'
+import { CircleCheck, Eye, EyeOff, Globe, KeyRound, TriangleAlert } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button, IconButton } from '../../components/Button'
 import { Chip } from '../../components/Chip'
@@ -8,7 +8,7 @@ import { GEMINI_KEY_URL, GEMINI_MODEL } from '../../lib/ai/config'
 type TestState = { kind: 'idle' } | { kind: 'testing' } | { kind: 'ok' } | { kind: 'error'; message: string }
 
 /** Gemini API key entry. The key is stored in this device's IndexedDB and only ever sent to Google. */
-export function AiKeyCard({ apiKey }: { apiKey: string | null }) {
+export function AiKeyCard({ apiKey, consentAt }: { apiKey: string | null; consentAt: number | null }) {
   const [value, setValue] = useState(apiKey ?? '')
   const [show, setShow] = useState(false)
   const [test, setTest] = useState<TestState>({ kind: 'idle' })
@@ -49,6 +49,14 @@ export function AiKeyCard({ apiKey }: { apiKey: string | null }) {
           aistudio.google.com/apikey
         </a>
         .
+      </p>
+      <p className="flex items-start gap-2 rounded-btn-sm border border-border bg-surface-2 p-3 text-[13px] text-muted">
+        <Globe size={16} className="mt-0.5 shrink-0 text-water" aria-hidden="true" />
+        <span>
+          <strong className="text-fg">In the EU, EEA, UK or Switzerland?</strong> Google only allows paid keys there:
+          turn on billing for your key in Google AI Studio. On the free tier elsewhere, Google may use photos to improve
+          its products.
+        </span>
       </p>
 
       <form
@@ -120,6 +128,24 @@ export function AiKeyCard({ apiKey }: { apiKey: string | null }) {
           )}
         </p>
       </form>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-divider pt-4">
+        <p className="text-[13px] text-muted">
+          {consentAt ? (
+            <>
+              Photo sharing with Google: <strong className="text-fg">allowed</strong> since{' '}
+              {new Date(consentAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+            </>
+          ) : (
+            <>Photo sharing with Google: you’ll be asked before your first scan.</>
+          )}
+        </p>
+        {consentAt && (
+          <Button variant="surface" size="sm" onClick={() => void updateSettings({ aiConsentAt: null })}>
+            Withdraw consent
+          </Button>
+        )}
+      </div>
 
       <p className="text-[12px] text-faint">
         Your key is stored only on this device and is sent only to Google when you scan. Photos go to Google for

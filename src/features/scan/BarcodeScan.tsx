@@ -22,6 +22,8 @@ import { startScanner } from '../../lib/scanner'
 import { FoodEditorSheet, type FoodPrefill } from '../eat/FoodEditorSheet'
 import type { ScanProps } from './MealScan'
 import { CameraView, PhotoPicker, ScanFrame, ScanPanel, ScanTopBar, Shutter } from './ScanChrome'
+import { useAiConsent } from './useAiConsent'
+import { CC_BY_SA_URL, ODBL_URL, OFF_URL } from '../../lib/appInfo'
 
 type Phase =
   | { kind: 'scanning' }
@@ -34,7 +36,8 @@ type Phase =
   | { kind: 'review'; code: string; prefill: FoodPrefill; note: string; existing: Food | null }
   | { kind: 'manual'; code: string; base: FoodPrefill; existing: Food | null }
 
-export function BarcodeScan({ meal, date, apiKey, onClose, onSwitch, onDone }: ScanProps) {
+export function BarcodeScan({ meal, date, apiKey, aiConsented, onClose, onSwitch, onDone }: ScanProps) {
+  const consent = useAiConsent(aiConsented)
   const [phase, setPhase] = useState<Phase>({ kind: 'scanning' })
   const [typing, setTyping] = useState(false)
   const cameraOn = phase.kind === 'scanning' || phase.kind === 'label'
@@ -97,7 +100,10 @@ export function BarcodeScan({ meal, date, apiKey, onClose, onSwitch, onDone }: S
     }
   }, [phase.kind, camera.status, camera.videoRef, lookup])
 
-  async function readLabel(blob: Blob, code: string, base: FoodPrefill) {
+  // Label photos go to Gemini, so they need the same consent as meal photos.
+  const readLabel = (blob: Blob, code: string, base: FoodPrefill) => consent.run(() => void readLabelNow(blob, code, base))
+
+  async function readLabelNow(blob: Blob, code: string, base: FoodPrefill) {
     setPhase({ kind: 'reading-label', code, base })
     abort.current?.abort()
     const ctrl = new AbortController()
@@ -113,8 +119,8 @@ export function BarcodeScan({ meal, date, apiKey, onClose, onSwitch, onDone }: S
         existing: (await customFoodByBarcode(code)) ?? null,
         note:
           r.confidence < LOW_CONFIDENCE
-            ? 'Read by AI with low confidence — check every number against the label.'
-            : 'Read by AI — check the numbers against the label before saving.',
+            ? 'Read by Google Gemini (AI) with low confidence — check every number against the label.'
+            : 'Read by Google Gemini (AI) — check the numbers against the label before saving.',
         prefill: {
           ...base,
           barcode: code,
@@ -325,6 +331,7 @@ export function BarcodeScan({ meal, date, apiKey, onClose, onSwitch, onDone }: S
           void lookup(code)
         }}
       />
+      {consent.sheet}
     </div>
   )
 }
@@ -406,6 +413,27 @@ function ProductPanel({
             </Chip>
           </div>
         </div>
+        {food.source === 'off' && food.barcode && (
+          <p className="-mt-2 text-[12px] text-faint">
+            Data ©{' '}
+            <a href={`${OFF_URL}/product/${food.barcode}`} target="_blank" rel="noreferrer noopener" className="font-bold text-muted underline underline-offset-2">
+              Open Food Facts
+            </a>{' '}
+            contributors,{' '}
+            <a href={ODBL_URL} target="_blank" rel="noreferrer noopener" className="underline underline-offset-2">
+              ODbL
+            </a>
+            {food.imageUrl && (
+              <>
+                {' '}
+                · image{' '}
+                <a href={CC_BY_SA_URL} target="_blank" rel="noreferrer noopener" className="underline underline-offset-2">
+                  CC BY-SA
+                </a>
+              </>
+            )}
+          </p>
+        )}
 
         <fieldset>
           <legend className="mb-2 text-[13px] font-bold text-muted">Serving</legend>

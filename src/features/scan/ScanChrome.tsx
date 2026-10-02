@@ -140,7 +140,13 @@ export function ScanFrame({ aspect = 'barcode', label }: { aspect?: 'barcode' | 
         <span className={cx(corner, 'right-0 top-0 rounded-tr-card border-r-[3px] border-t-[3px]')} />
         <span className={cx(corner, 'bottom-0 left-0 rounded-bl-card border-b-[3px] border-l-[3px]')} />
         <span className={cx(corner, 'bottom-0 right-0 rounded-br-card border-b-[3px] border-r-[3px]')} />
-        {aspect === 'barcode' && <span className="absolute inset-x-4 h-0.5 animate-scanline rounded-full bg-accent shadow-[0_0_12px_2px_rgba(255,182,39,0.7)]" />}
+        {aspect === 'barcode' && (
+          <span className="absolute inset-x-4 inset-y-[8%]" aria-hidden="true">
+            <span className="absolute inset-0 animate-scanline will-change-transform">
+              <span className="absolute inset-x-0 top-0 h-0.5 rounded-full bg-accent shadow-[0_0_12px_2px_rgba(255,182,39,0.7)]" />
+            </span>
+          </span>
+        )}
       </div>
       <p className="mt-4 rounded-full bg-black/60 px-4 py-2 text-[14px] font-semibold text-white">{label}</p>
     </div>

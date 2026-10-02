@@ -40,10 +40,11 @@ export default {
           '100%': { opacity: '0.55' },
         },
         // Barcode scan line sweeping inside the scan frame.
+        // Transform only (no layout per frame), so the scan line runs on the GPU compositor.
         scanline: {
-          '0%': { top: '8%' },
-          '50%': { top: '92%' },
-          '100%': { top: '8%' },
+          '0%': { transform: 'translateY(0)' },
+          '50%': { transform: 'translateY(100%)' },
+          '100%': { transform: 'translateY(0)' },
         },
       },
       animation: {

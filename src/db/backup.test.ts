@@ -12,14 +12,14 @@ beforeEach(async () => {
   await Promise.all(db.tables.map((t) => t.clear()))
   await initDb(db)
   await db.profile.put({ id: 'me', name: 'Asha', sex: 'female', age: 29, heightCm: 162, weightKg: 58, activity: 'light', goal: 'cut', createdAt: 0, updatedAt: 0 })
-  await db.settings.update('app', { onboarded: true, geminiApiKey: 'AIza-secret' })
+  await db.settings.update('app', { onboarded: true, geminiApiKey: 'AIza-secret', aiConsentAt: 123 })
 })
 
 async function seed() {
   await logWeight(58.2, '2026-09-20')
   await saveMeasurements('2026-09-20', [{ site: 'waist', cm: 70 }])
   await addLog({ date: '2026-09-20', meal: 'lunch', foodId: 'in-roti', name: 'Roti, "fresh"', portionLabel: '2 roti', grams: 80, macros: { kcal: 211, protein: 7.2, carbs: 40, fat: 1.9 } })
-  await addPhoto('front', new Blob([new Uint8Array([1, 2, 3, 250])], { type: 'image/jpeg' }), '2026-09-20')
+  await addPhoto('front', new Blob([new Uint8Array([1, 2, 3, 250])], { type: 'image/jpeg' }), '2026-09-20', new Blob(['t'], { type: 'image/jpeg' }))
   await db.splitDays.put({ id: 'd', splitId: 's', name: 'Push', order: 0, exercises: [{ exerciseId: 'bench-press', sets: 1, repMin: 5, repMax: 5 }] })
   const w = await startWorkout('d', new Date(2026, 8, 20, 18))
   const [s] = await db.sets.where('workoutId').equals(w).toArray()
@@ -49,9 +49,10 @@ describe('JSON backup', () => {
     expect([...new Uint8Array(await back.arrayBuffer())]).toEqual([0, 128, 255])
   })
 
-  it('never includes the Gemini key', async () => {
+  it('never includes the Gemini key or the AI-sharing consent', async () => {
     const b = await createBackup(db, { includePhotos: false })
     expect(JSON.stringify(b)).not.toContain('AIza-secret')
+    expect(b.tables.settings?.[0]).toMatchObject({ geminiApiKey: null, aiConsentAt: null })
     expect(b.tables.photos).toBeUndefined()
   })
 
@@ -62,7 +63,7 @@ describe('JSON backup', () => {
 
     await Promise.all(db.tables.map((t) => t.clear()))
     await initDb(db)
-    await updateSettings({ geminiApiKey: 'AIza-new-device' })
+    await updateSettings({ geminiApiKey: 'AIza-new-device', aiConsentAt: 456 })
 
     const parsed = parseBackup(json)
     expect(parsed.ok).toBe(true)
@@ -71,9 +72,11 @@ describe('JSON backup', () => {
 
     for (const t of db.tables) expect(await t.count(), t.name).toBe(counts[t.name])
     expect((await db.settings.get('app'))?.geminiApiKey).toBe('AIza-new-device')
+    expect((await db.settings.get('app'))?.aiConsentAt).toBe(456)
     expect((await db.settings.get('app'))?.onboarded).toBe(true)
     const photo = (await db.photos.toArray())[0]!
     expect([...new Uint8Array(await photo.blob.arrayBuffer())]).toEqual([1, 2, 3, 250])
+    expect(photo.thumb).toBeUndefined() // thumbnails aren't backed up; they're rebuilt on view
   })
 
   it('merges without wiping other data', async () => {

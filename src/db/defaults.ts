@@ -11,6 +11,8 @@ export const DEFAULT_SETTINGS: Settings = {
   lengthUnit: 'cm',
   waterGoalGlasses: 8,
   geminiApiKey: null,
+  aiConsentAt: null,
+  adultConfirmedAt: null,
   reminders: {
     workout: { enabled: false, time: '18:00' },
     weighIn: { enabled: false, time: '07:30' },

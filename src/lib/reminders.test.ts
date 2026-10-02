@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS } from '../db/defaults'
-import { dueReminders, type ReminderContext } from './reminders'
+import { dueReminders, nextReminderCheck, type ReminderContext } from './reminders'
 
 const on = {
   workout: { enabled: true, time: '18:00' },
@@ -29,5 +29,22 @@ describe('dueReminders', () => {
   it('writes helpful text', () => {
     const [workout] = dueReminders(at(19), on, ctx)
     expect(workout).toMatchObject({ title: 'Time to train', body: 'Push day is on the plan today.' })
+  })
+})
+
+describe('nextReminderCheck', () => {
+  it('wakes at the next enabled reminder time today', () => {
+    expect(nextReminderCheck(at(6), on)).toEqual(at(7, 30))
+    expect(nextReminderCheck(at(7, 30), on)).toEqual(at(11))
+    expect(nextReminderCheck(at(12), on)).toEqual(at(18))
+  })
+
+  it('wakes at midnight once today’s reminders have passed', () => {
+    expect(nextReminderCheck(at(19), on)).toEqual(new Date(2026, 8, 28, 0, 0))
+  })
+
+  it('never wakes when every reminder is off', () => {
+    expect(nextReminderCheck(at(6), DEFAULT_SETTINGS.reminders)).toBeNull()
+    expect(nextReminderCheck(at(6), { ...on, weighIn: { enabled: false, time: '07:30' } })).toEqual(at(11))
   })
 })

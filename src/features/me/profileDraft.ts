@@ -92,7 +92,8 @@ export function convertDraftUnits(d: ProfileDraft, from: Units, to: Units): Prof
 }
 
 export const LIMITS = {
-  age: [13, 100],
+  // Adults only: Google's Gemini terms require 18+, and it keeps children's-privacy laws out of scope.
+  age: [18, 100],
   heightCm: [120, 230],
   weightKg: [30, 300],
 } as const
@@ -107,7 +108,9 @@ export function validateDraft(
   else if (name.length > 30) errors.name = 'Keep it under 30 characters'
 
   const age = num(d.age)
-  if (!Number.isInteger(age) || age < LIMITS.age[0] || age > LIMITS.age[1]) {
+  if (Number.isInteger(age) && age > 0 && age < LIMITS.age[0]) {
+    errors.age = 'This app is for adults (18+)'
+  } else if (!Number.isInteger(age) || age < LIMITS.age[0] || age > LIMITS.age[1]) {
     errors.age = `Age between ${LIMITS.age[0]} and ${LIMITS.age[1]}`
   }
 

@@ -7,9 +7,9 @@ import { ScreenSkeleton } from '../../components/Skeleton'
 import type { Settings, WorkoutSet } from '../../db/types'
 import { addExercise, DEFAULT_TARGET, deleteWorkout, finishWorkout, removeExercise, replaceExercise } from '../../db/workouts'
 import { useSettings } from '../../hooks/useAppData'
-import { useNow } from '../../hooks/useNow'
 import { useWakeLock } from '../../lib/feedback'
-import { formatClock, formatTarget } from '../../lib/format'
+import { formatTarget } from '../../lib/format'
+import { ElapsedClock } from './ElapsedClock'
 import { restTimer } from '../../lib/restTimer'
 import { ExercisePickerSheet } from '../exercises/ExercisePickerSheet'
 import { ExerciseCard } from './ExerciseCard'
@@ -54,7 +54,6 @@ type Picker = { mode: 'add' } | { mode: 'replace'; exerciseId: string } | null
 function LiveWorkout({ data, settings, onFinished }: { data: WorkoutData; settings: Settings; onFinished: () => void }) {
   const navigate = useNavigate()
   const { workout, sets, exercises, previous, bests } = data
-  const now = useNow(1000)
   const [chosen, setChosen] = useState<string | null>(null)
   const [picker, setPicker] = useState<Picker>(null)
   const [finishOpen, setFinishOpen] = useState(false)
@@ -98,7 +97,7 @@ function LiveWorkout({ data, settings, onFinished }: { data: WorkoutData; settin
             <h1 className="h-display truncate text-[24px] leading-none">{workout.name}</h1>
             <p className="num text-[13px] font-bold text-muted">
               <span className="sr-only">Elapsed </span>
-              {formatClock(now - workout.startedAt)}
+              <ElapsedClock startedAt={workout.startedAt} />
             </p>
           </div>
           <Button size="sm" onClick={() => setFinishOpen(true)} className="mr-2">

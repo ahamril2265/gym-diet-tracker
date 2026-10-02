@@ -58,7 +58,9 @@ export function useCamera(active: boolean) {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
           audio: false,
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          // 720p is plenty: photos are scaled to 1024 px before sending, and barcodes decode faster from
+          // smaller frames. A higher resolution would only cost battery and heat.
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30, max: 30 } },
         })
         if (cancelled) {
           stream.getTracks().forEach((t) => t.stop())

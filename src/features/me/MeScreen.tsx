@@ -1,12 +1,13 @@
-import { Minus, Pencil, Plus, ShieldCheck } from 'lucide-react'
-import { useEffect } from 'react'
-import { useLocation } from 'react-router'
+import { ChevronRight, Info, Minus, Pencil, Plus, ShieldCheck } from 'lucide-react'
+import { useEffect, type ReactNode } from 'react'
+import { Link, useLocation } from 'react-router'
 import { ButtonLink, IconButton } from '../../components/Button'
 import { ScreenHeader } from '../../components/ScreenHeader'
 import { Segmented } from '../../components/Segmented'
 import { ScreenSkeleton } from '../../components/Skeleton'
 import { setGoalMode, updateSettings } from '../../db/actions'
 import { useActiveSplit, useProfile, useSettings, useTargets } from '../../hooks/useAppData'
+import { HealthNote } from '../legal/HealthNote'
 import { AiKeyCard } from './AiKeyCard'
 import { DataCard } from './DataCard'
 import { RemindersCard } from './RemindersCard'
@@ -110,17 +111,35 @@ export default function MeScreen() {
         />
       </section>
 
-      <AiKeyCard apiKey={settings.geminiApiKey} />
+      <AiKeyCard apiKey={settings.geminiApiKey} consentAt={settings.aiConsentAt} />
 
       <RemindersCard settings={settings} />
 
       <DataCard />
 
-      <p className="flex items-start gap-2 px-1 text-[13px] text-faint">
-        <ShieldCheck size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-        Everything you log stays on this device. No account, no cloud.
-      </p>
+      <nav aria-label="About and privacy" className="card flex flex-col divide-y divide-divider px-2">
+        <MeLink to="/privacy" icon={<ShieldCheck size={18} aria-hidden="true" />} label="Privacy notice" />
+        <MeLink to="/about" icon={<Info size={18} aria-hidden="true" />} label="About, credits & licences" />
+      </nav>
+
+      <div className="flex flex-col gap-3 px-1">
+        <p className="flex items-start gap-2 text-[13px] text-faint">
+          <ShieldCheck size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+          Everything you log stays on this device. No account, no cloud.
+        </p>
+        <HealthNote />
+      </div>
     </div>
+  )
+}
+
+function MeLink({ to, icon, label }: { to: string; icon: ReactNode; label: string }) {
+  return (
+    <Link to={to} className="flex min-h-[52px] items-center gap-3 px-2 text-[15px] font-bold active:bg-surface-2">
+      <span className="text-muted">{icon}</span>
+      <span className="flex-1">{label}</span>
+      <ChevronRight size={18} className="text-faint" aria-hidden="true" />
+    </Link>
   )
 }
 

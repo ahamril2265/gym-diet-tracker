@@ -64,11 +64,14 @@ export async function createBackup(db: AppDB, { includePhotos }: { includePhotos
     if (name === 'photos') continue
     tables[name] = await db.table(name).toArray()
   }
-  // Never export the API key.
-  tables.settings = (tables.settings as Settings[]).map((s) => ({ ...s, geminiApiKey: null }))
+  // Never export the API key, or the AI-sharing consent that goes with it (it belongs to this device).
+  tables.settings = (tables.settings as Settings[]).map((s) => ({ ...s, geminiApiKey: null, aiConsentAt: null }))
   if (includePhotos) {
     const photos = await db.photos.toArray()
-    tables.photos = await Promise.all(photos.map(async (p): Promise<PhotoRow> => ({ ...p, blob: { type: p.blob.type, dataUrl: await blobToDataUrl(p.blob) } })))
+    // Thumbnails are left out (they're rebuilt on the next view) to keep the file small.
+    tables.photos = await Promise.all(
+      photos.map(async ({ thumb: _thumb, ...p }): Promise<PhotoRow> => ({ ...p, blob: { type: p.blob.type, dataUrl: await blobToDataUrl(p.blob) } })),
+    )
   }
   return { app: BACKUP_APP, version: BACKUP_VERSION, exportedAt: new Date().toISOString(), includesPhotos: includePhotos, tables }
 }
@@ -102,20 +105,22 @@ export function parseBackup(text: string): ParseResult {
 }
 
 /**
- * Writes a parsed backup. "replace" wipes everything first (except your Gemini key, which is kept);
+ * Writes a parsed backup. "replace" wipes everything first (except your Gemini key and AI consent, which
+ * are kept);
  * "merge" adds the backup's rows and overwrites rows with the same id.
  */
 export async function restoreBackup(db: AppDB, backup: Backup, mode: 'replace' | 'merge'): Promise<void> {
-  const keepKey = (await db.settings.get('app'))?.geminiApiKey ?? null
+  const local = await db.settings.get('app')
+  const keep = { geminiApiKey: local?.geminiApiKey ?? null, aiConsentAt: local?.aiConsentAt ?? null }
   await db.transaction('rw', db.tables, async () => {
     if (mode === 'replace') for (const t of db.tables) await t.clear()
     for (const name of TABLES) {
       const rows = backup.tables[name]
       if (!rows?.length) continue
       if (name === 'photos') {
-        await db.photos.bulkPut((rows as PhotoRow[]).map((p) => ({ ...p, blob: dataUrlToBlob(p.blob.dataUrl) })))
+        await db.photos.bulkPut((rows as (PhotoRow & { thumb?: unknown })[]).map(({ thumb: _thumb, ...p }) => ({ ...p, blob: dataUrlToBlob(p.blob.dataUrl) })))
       } else if (name === 'settings') {
-        await db.settings.bulkPut((rows as Settings[]).map((s) => ({ ...DEFAULT_SETTINGS, ...s, geminiApiKey: keepKey })))
+        await db.settings.bulkPut((rows as Settings[]).map((s) => ({ ...DEFAULT_SETTINGS, ...s, ...keep })))
       } else {
         await db.table(name).bulkPut(rows)
       }

@@ -18,7 +18,10 @@ works offline. There's no account and no backend: **your data stays on your devi
 - **Progress** — estimated 1RM charts, PRs, sets per muscle vs a 10–20 target zone, 12-week consistency
   heatmap, nutrition averages, weight trend, measurements, private progress photos with side-by-side compare.
 - **Me** — profile, goal mode (bulk / cut / recomp) with auto-calculated targets, split editor, rest
-  timers, units, Gemini key, reminders, backup / restore / CSV export.
+  timers, units, Gemini key and AI consent, reminders, backup / restore / CSV export / delete all data,
+  privacy notice and About (credits, licences).
+
+The app is for adults (18+) and is a general-wellness tool, not a medical device.
 
 ## Quick start
 
@@ -100,13 +103,32 @@ The app then opens full-screen and works offline. When a new version is deployed
 
 Only two things, and only when you use those features:
 
-- **Meal and label photos** → Google Gemini (with your key).
+- **Meal and label photos** → Google Gemini (with your key), only after the user agrees in a one-time
+  consent sheet (withdraw any time in Me → AI food scan).
 - **Barcodes** → Open Food Facts (with an `X-User-Agent: GymDietTracker/0.1` header). Pack photos load
   from Open Food Facts' image server.
 
 Everything else — workouts, food log, weight, measurements, progress photos, your key — stays in this
 browser's IndexedDB. Clearing the site's data or uninstalling deletes it, so keep a backup. **Me → Your data
 → Protect storage from clean-up** asks the browser not to evict the data (installed apps usually get this).
+
+The full privacy notice is in the app (Me → Privacy notice) and at **`/privacy`** on your deployed site;
+that URL is the one to give app stores. **Me → Your data → Delete all my data** erases everything on the
+device. If you change what data the app sends anywhere, update `src/features/legal/PrivacyNotice.tsx` and
+`PRIVACY_UPDATED` in `src/lib/appInfo.ts` in the same change.
+
+## Before you publish
+
+1. **Set a contact email** for privacy requests and grievances (shown in the privacy notice and About).
+   Add `VITE_CONTACT_EMAIL=you@example.com` to `.env.production`, or as an environment variable in your
+   Vercel / Netlify project settings, then rebuild. `npm run build` warns while it's missing.
+2. **Accept your host's data processing addendum** (Vercel or Netlify account settings). It covers the
+   server logs every website creates.
+3. **App-store listings** (if you wrap the app): privacy policy URL = `https://<your-site>/privacy`; rating
+   18+; target audience adults; the description must include *"Not a medical device. It doesn't diagnose,
+   treat, cure or prevent any medical condition."*
+4. **Launching outside India, the US and the other ready regions?** Check the *Global Release Compliance
+   Guide* doc for local registrations (e.g. Turkey VERBIS, Indonesia PSE) before listing there.
 
 ## How the numbers work
 
@@ -148,11 +170,18 @@ src/
   theme/        colour tokens shared by Tailwind and the charts
 ```
 
-Design tokens (the "Flame Hashira" palette) live in `src/theme/colors.ts`; fonts are bundled via
+Design tokens (the "Ember" palette) live in `src/theme/colors.ts`; fonts are bundled via
 `@fontsource` so they work offline. PWA icons are generated at build time from `public/logo.svg`.
 
 **Performance notes:** screens are lazy-loaded; the Gemini SDK and ZXing (~850 KB together) are kept out of
 the install-time cache and cached on first use; the offline precache is ~1.1 MB.
+
+**Battery, CPU and storage:** nothing runs in the background except one timer for the next reminder (none
+at all when reminders are off). Clocks re-render once a second and only their own text, and pause while
+the app is hidden. The camera runs at 720p, stops when the scanner closes or the app is hidden, and
+barcode frames are sampled 5–7 times a second. Animations are transform/opacity only (GPU-composited) and
+respect *reduce motion*. Charts don't animate. Progress photos are stored at ≤ 1280 px (~150–250 KB) with a
+~15 KB thumbnail for the grid, and cached Open Food Facts pack images are capped at 120 for 60 days.
 
 ## Known limitations
 

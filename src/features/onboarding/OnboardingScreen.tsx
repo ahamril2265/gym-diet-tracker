@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowRight } from 'lucide-react'
 import { useId, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { BottomSheet } from '../../components/BottomSheet'
 import { Button } from '../../components/Button'
 import { cx } from '../../components/cx'
 import { RadioCard } from '../../components/RadioCard'
@@ -9,6 +10,8 @@ import { completeOnboarding } from '../../db/actions'
 import { SPLIT_TEMPLATES } from '../../db/seed/splitTemplates'
 import type { GoalMode } from '../../db/types'
 import { bmrMifflinStJeor, calcTargets, tdee } from '../../lib/calc/targets'
+import { HealthNote } from '../legal/HealthNote'
+import { PrivacyNotice } from '../legal/PrivacyNotice'
 import { GoalModePicker } from '../me/GoalModePicker'
 import { ProfileFields } from '../me/ProfileFields'
 import {
@@ -40,6 +43,10 @@ export default function OnboardingScreen() {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const templateName = useId()
+  const [adult, setAdult] = useState(false)
+  const [adultError, setAdultError] = useState<string | null>(null)
+  const [privacyOpen, setPrivacyOpen] = useState(false)
+  const adultErrorId = useId()
 
   const preview = useMemo(() => {
     if (!profile) return null
@@ -54,8 +61,9 @@ export default function OnboardingScreen() {
   function next() {
     if (step === 0) {
       const r = validateDraft(draft, units)
-      if (!r.ok) {
-        setErrors(r.errors)
+      setAdultError(adult ? null : 'Please confirm you’re 18 or older to continue')
+      if (!r.ok || !adult) {
+        setErrors(r.ok ? {} : r.errors)
         return
       }
       setErrors({})
@@ -113,6 +121,42 @@ export default function OnboardingScreen() {
               errors={errors}
               onChange={(patch) => setDraft((d) => ({ ...d, ...patch }))}
             />
+            <div className="card flex flex-col gap-2 p-4">
+              <label className="flex cursor-pointer items-start gap-3">
+                <input
+                  type="checkbox"
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-[#FFB627]"
+                  checked={adult}
+                  aria-invalid={adultError ? true : undefined}
+                  aria-describedby={adultError ? adultErrorId : undefined}
+                  onChange={(e) => {
+                    setAdult(e.target.checked)
+                    if (e.target.checked) setAdultError(null)
+                  }}
+                />
+                <span className="text-[14px] text-muted">
+                  <strong className="text-fg">I’m 18 or older</strong> and understand this app gives general fitness
+                  guidance, not medical advice.
+                </span>
+              </label>
+              {adultError && (
+                <p id={adultErrorId} role="alert" className="text-[13px] font-semibold text-danger">
+                  {adultError}
+                </p>
+              )}
+              <p className="text-[13px] text-faint">
+                Your data stays on this phone.{' '}
+                <button type="button" onClick={() => setPrivacyOpen(true)} className="min-h-[44px] font-bold text-accent underline underline-offset-2">
+                  Read the privacy notice
+                </button>
+              </p>
+            </div>
+            <HealthNote />
+            <BottomSheet open={privacyOpen} onClose={() => setPrivacyOpen(false)} title="Privacy notice">
+              <div className="p-4">
+                <PrivacyNotice />
+              </div>
+            </BottomSheet>
           </div>
         )}
 

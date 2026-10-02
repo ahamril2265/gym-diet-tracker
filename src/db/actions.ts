@@ -26,7 +26,7 @@ export async function completeOnboarding(
       await db.splitDays.bulkAdd(days)
       activeSplitId = split.id
     }
-    await db.settings.update('app', { onboarded: true, activeSplitId, targetsOverride: null, ...units })
+    await db.settings.update('app', { onboarded: true, activeSplitId, targetsOverride: null, adultConfirmedAt: now, ...units })
   })
 }
 

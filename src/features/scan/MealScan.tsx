@@ -1,4 +1,4 @@
-import { Images, KeyRound, Minus, Plus, RotateCcw, Search, TriangleAlert, X } from 'lucide-react'
+import { Images, KeyRound, Minus, Plus, RotateCcw, Search, Sparkles, TriangleAlert, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button, ButtonLink, IconButton } from '../../components/Button'
 import { Chip } from '../../components/Chip'
@@ -15,6 +15,7 @@ import { formatQty, MEAL_LABEL, MEALS, portionLabel, portionStep, stepQuantity, 
 import { haptic } from '../../lib/feedback'
 import { captureVideoFrame, compressImage } from '../../lib/image'
 import { CameraView, PHOTO_AREA, PhotoPicker, ScanPanel, ScanTopBar, Shutter, type ScanMode } from './ScanChrome'
+import { useAiConsent } from './useAiConsent'
 
 type Phase =
   | { kind: 'camera' }
@@ -26,12 +27,15 @@ export interface ScanProps {
   meal: Meal
   date: ISODate
   apiKey: string | null
+  /** Whether the user has agreed to photos being sent to Google Gemini. */
+  aiConsented: boolean
   onClose: () => void
   onSwitch: (m: ScanMode) => void
   onDone: (toast: string) => void
 }
 
-export function MealScan({ meal: initialMeal, date, apiKey, onClose, onSwitch, onDone }: ScanProps) {
+export function MealScan({ meal: initialMeal, date, apiKey, aiConsented, onClose, onSwitch, onDone }: ScanProps) {
+  const consent = useAiConsent(aiConsented)
   const [phase, setPhase] = useState<Phase>({ kind: 'camera' })
   const camera = useCamera(phase.kind === 'camera')
   const online = useOnline()
@@ -68,7 +72,8 @@ export function MealScan({ meal: initialMeal, date, apiKey, onClose, onSwitch, o
     const video = camera.videoRef.current
     if (!video) return
     try {
-      await analyze(await captureVideoFrame(video))
+      const blob = await captureVideoFrame(video)
+      consent.run(() => void analyze(blob))
     } catch {
       setPhase({ kind: 'error', message: 'Couldn’t take the photo. Try again or pick one from your gallery.' })
     }
@@ -76,7 +81,8 @@ export function MealScan({ meal: initialMeal, date, apiKey, onClose, onSwitch, o
 
   const pick = async (file: File) => {
     try {
-      await analyze(await compressImage(file))
+      const blob = await compressImage(file)
+      consent.run(() => void analyze(blob))
     } catch {
       setPhase({ kind: 'error', message: 'That file couldn’t be opened as a photo.' })
     }
@@ -175,6 +181,7 @@ export function MealScan({ meal: initialMeal, date, apiKey, onClose, onSwitch, o
           onChangeItems={(items) => setPhase({ ...phase, items })}
         />
       )}
+      {consent.sheet}
     </div>
   )
 }
@@ -300,6 +307,10 @@ function Results({
         <h2 id="found-h" className="h-display text-[28px]">
           Found {items.length} {items.length === 1 ? 'item' : 'items'}
         </h2>
+        <p className="-mt-2 flex items-center gap-1.5 text-[12px] font-bold text-muted">
+          <Sparkles size={14} className="shrink-0 text-accent" aria-hidden="true" />
+          AI estimate by Google Gemini — check before adding
+        </p>
 
         {items.length === 0 ? (
           <p className="text-[15px] text-muted">No food was recognised in this photo. Retake it closer, in good light, or search instead.</p>

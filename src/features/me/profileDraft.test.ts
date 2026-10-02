@@ -28,6 +28,14 @@ describe('validateDraft', () => {
     if (!r.ok) expect(Object.keys(r.errors).sort()).toEqual(['age', 'height', 'name', 'weight'])
   })
 
+  it('is for adults only (18+)', () => {
+    const at = (age: string) => validateDraft({ ...EMPTY_DRAFT, name: 'A', age, heightCm: '170', weight: '70' }, metric)
+    const r = at('17')
+    expect(r.ok).toBe(false)
+    if (!r.ok) expect(r.errors.age).toBe('This app is for adults (18+)')
+    expect(at('18').ok).toBe(true)
+  })
+
   it('rejects non-integer ages', () => {
     const r = validateDraft({ ...EMPTY_DRAFT, name: 'A', age: '25.5', heightCm: '170', weight: '70' }, metric)
     expect(r.ok).toBe(false)
