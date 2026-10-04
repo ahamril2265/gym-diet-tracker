@@ -29,7 +29,7 @@ export function UpdatePrompt() {
   return (
     <div
       role="status"
-      className="fixed left-1/2 top-[calc(env(safe-area-inset-top)+12px)] z-50 flex w-[calc(100%-32px)] max-w-[398px] -translate-x-1/2 items-center gap-3 rounded-card border border-border bg-surface-2 p-3 pl-4 shadow-lg shadow-black/40"
+      className="fixed left-1/2 top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top))+12px)] z-50 flex w-[calc(100%-32px)] max-w-[398px] -translate-x-1/2 items-center gap-3 rounded-card border border-border bg-surface-2 p-3 pl-4 shadow-lg shadow-black/40"
     >
       <p className="min-w-0 flex-1 text-[14px] font-semibold">
         {needRefresh ? 'A new version is ready.' : 'Ready to work offline.'}

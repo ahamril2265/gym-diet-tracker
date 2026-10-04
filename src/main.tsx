@@ -8,6 +8,7 @@ import { db } from './db/db'
 import { initDb } from './db/init'
 import { installRestAlarm } from './lib/restAlarm'
 import { startReminderEngine } from './lib/reminderEngine'
+import { isNativeApp } from './native/platform'
 
 const root = createRoot(document.getElementById('root')!)
 installRestAlarm()
@@ -20,6 +21,8 @@ initDb(db)
         <App />
       </StrictMode>,
     )
+    // Android app only: live workout notification, native reminders, back button (never loaded on the web).
+    if (isNativeApp()) void import('./native/init').then((m) => m.startNativeApp())
   })
   .catch((error: unknown) => {
     // IndexedDB can be unavailable (e.g. some private-browsing modes). Show a plain message.

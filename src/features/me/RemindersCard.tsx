@@ -1,11 +1,12 @@
-import { Bell, BellOff, Minus, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { AlarmClock, Bell, BellOff, Minus, Plus } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Button, IconButton } from '../../components/Button'
 import { Switch } from '../../components/Switch'
 import { updateSettings } from '../../db/actions'
 import type { Settings } from '../../db/types'
 import { testReminderNotification } from '../../lib/reminderEngine'
 import { notificationSupport, REMINDER_INFO, type NotifySupport, type ReminderKind } from '../../lib/reminders'
+import { isNativeApp } from '../../native/platform'
 
 const KINDS: ReminderKind[] = ['workout', 'weighIn', 'water']
 
@@ -17,17 +18,36 @@ const STATUS: Record<NotifySupport, string> = {
     'This browser can’t show notifications. On iPhone, add the app to your Home Screen first (iOS 16.4+). Reminders still show on Today.',
 }
 
+const NATIVE_STATUS: Record<NotifySupport, string> = {
+  granted: 'Notifications are on. Reminders and the workout clock work even when the app is closed.',
+  default: 'Allow notifications so reminders and the workout clock can show while the app is closed.',
+  denied: 'Notifications are off for this app. Turn them on in Android Settings → Apps → Gym & Diet → Notifications.',
+  unsupported: 'Notifications aren’t available on this phone. Reminders still show on Today.',
+}
+
 export function RemindersCard({ settings }: { settings: Settings }) {
-  const [support, setSupport] = useState<NotifySupport>(() => notificationSupport())
+  const native = isNativeApp()
+  const [support, setSupport] = useState<NotifySupport>(() => (native ? 'default' : notificationSupport()))
   const [tested, setTested] = useState<string | null>(null)
   const r = settings.reminders
+
+  // The Android app asks Android for the permission state (it can change in system settings).
+  useEffect(() => {
+    if (!native) return
+    const refresh = () => void import('../../native/reminders').then(async (m) => setSupport(await m.nativeNotifySupport()))
+    refresh()
+    const onVis = () => document.visibilityState === 'visible' && refresh()
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [native])
 
   const ask = async () => {
     if (support !== 'default') return
     try {
-      setSupport((await Notification.requestPermission()) as NotifySupport)
+      if (native) setSupport(await (await import('../../native/reminders')).requestNativeNotify())
+      else setSupport((await Notification.requestPermission()) as NotifySupport)
     } catch {
-      setSupport(notificationSupport())
+      setSupport(native ? 'unsupported' : notificationSupport())
     }
   }
 
@@ -48,7 +68,7 @@ export function RemindersCard({ settings }: { settings: Settings }) {
         ) : (
           <BellOff size={16} className="mt-px shrink-0" aria-hidden="true" />
         )}
-        {STATUS[support]}
+        {(native ? NATIVE_STATUS : STATUS)[support]}
       </p>
       {support === 'default' && (
         <Button size="sm" variant="surface" className="self-start" onClick={() => void ask()}>
@@ -117,10 +137,49 @@ export function RemindersCard({ settings }: { settings: Settings }) {
           )}
         </div>
       )}
-      <p className="text-[12px] text-faint">
-        Reminders pop up while the app is open or recently used. Phones close web apps in the background, so if a
-        reminder is missed you’ll see it on Today the next time you open the app.
-      </p>
+      {native ? (
+        <ExactAlarmRow />
+      ) : (
+        <p className="text-[12px] text-faint">
+          Reminders pop up while the app is open or recently used. Phones close web apps in the background, so if a
+          reminder is missed you’ll see it on Today the next time you open the app. The Android app doesn’t have this
+          limit.
+        </p>
+      )}
     </section>
+  )
+}
+
+/** Android 12+: rest-over alarms are only to-the-second with the "Alarms & reminders" permission. */
+function ExactAlarmRow() {
+  const [granted, setGranted] = useState<boolean | null>(null)
+  useEffect(() => {
+    const refresh = () =>
+      void import('../../native/workoutClockPlugin').then(async ({ WorkoutClock }) => setGranted((await WorkoutClock.exactAlarmStatus()).granted))
+    refresh()
+    const onVis = () => document.visibilityState === 'visible' && refresh()
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [])
+  if (granted === null) return null
+  return (
+    <div className="flex flex-col gap-2 border-t border-divider pt-4">
+      <p className="flex items-start gap-2 text-[13px] font-semibold text-muted">
+        <AlarmClock size={16} className={granted ? 'mt-px shrink-0 text-accent' : 'mt-px shrink-0'} aria-hidden="true" />
+        {granted
+          ? 'Rest-over alarms ring on time, even with the screen off.'
+          : 'Rest-over alarms may ring a little late while the screen is off. Allow “Alarms & reminders” for on-time alerts.'}
+      </p>
+      {!granted && (
+        <Button
+          size="sm"
+          variant="surface"
+          className="self-start"
+          onClick={() => void import('../../native/workoutClockPlugin').then(({ WorkoutClock }) => WorkoutClock.openExactAlarmSettings())}
+        >
+          Allow on-time alarms
+        </Button>
+      )}
+    </div>
   )
 }

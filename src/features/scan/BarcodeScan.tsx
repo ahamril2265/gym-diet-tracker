@@ -302,7 +302,7 @@ export function BarcodeScan({ meal, date, apiKey, aiConsented, onClose, onSwitch
       )}
 
       {!online && phase.kind === 'scanning' && (
-        <p className="absolute inset-x-4 top-[calc(env(safe-area-inset-top)+68px)] z-20 rounded-btn bg-black/70 px-3 py-2 text-center text-[13px] font-semibold text-white">
+        <p className="absolute inset-x-4 top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top))+68px)] z-20 rounded-btn bg-black/70 px-3 py-2 text-center text-[13px] font-semibold text-white">
           Offline — only products saved on this phone can be found.
         </p>
       )}

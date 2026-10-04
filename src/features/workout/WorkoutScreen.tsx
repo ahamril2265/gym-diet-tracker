@@ -27,7 +27,7 @@ export default function WorkoutScreen() {
 
   if (data === undefined || !settings) {
     return (
-      <div className="px-4 pt-[calc(env(safe-area-inset-top)+20px)]">
+      <div className="px-4 pt-[calc(var(--safe-area-inset-top,env(safe-area-inset-top))+20px)]">
         <ScreenSkeleton />
       </div>
     )

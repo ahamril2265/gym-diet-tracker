@@ -45,6 +45,11 @@ export function PrivacyNotice() {
         reminders, settings and your Gemini API key. We, the developer, cannot see any of it. It stays until you delete
         it.
       </p>
+      <p>
+        In the Android app, reminders and the workout clock are scheduled by Android on your phone; nothing extra is
+        sent anywhere. Android’s automatic cloud backup is switched off for this app, so your data isn’t copied to
+        Google Drive. Use Me → Your data → Download backup to keep a copy.
+      </p>
 
       <H>What leaves your phone</H>
       <ul className="flex flex-col gap-2">

@@ -24,7 +24,7 @@ export function Toast({
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed bottom-[calc(84px+env(safe-area-inset-bottom)+84px)] left-1/2 z-40 flex w-[calc(100%-32px)] max-w-[398px] -translate-x-1/2 justify-center"
+      className="pointer-events-none fixed bottom-[calc(84px+var(--safe-area-inset-bottom,env(safe-area-inset-bottom))+84px)] left-1/2 z-40 flex w-[calc(100%-32px)] max-w-[398px] -translate-x-1/2 justify-center"
     >
       {message && (
         <div className="pointer-events-auto flex w-full items-center gap-3 rounded-card border border-border bg-surface-2 py-2 pl-4 pr-2 shadow-lg shadow-black/40">

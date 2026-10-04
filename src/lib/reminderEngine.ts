@@ -1,9 +1,10 @@
 import { liveQuery } from 'dexie'
 import { db } from '../db/db'
-import type { Settings } from '../db/types'
+import type { Settings, Split, SplitDay } from '../db/types'
+import { isNativeApp } from '../native/platform'
 import { planForDate } from './calc/schedule'
 import { toISODate } from './date'
-import { dueReminders, nextReminderCheck, showReminderNotification, type DueReminder, type ReminderContext, type ReminderKind } from './reminders'
+import { dueReminders, nextReminderCheck, planReminders, showReminderNotification, type DueReminder, type ReminderContext, type ReminderKind } from './reminders'
 
 /*
  * Runs while the app is open (or recently backgrounded): at the next reminder time (one timer, no
@@ -50,7 +51,7 @@ export const reminderStore = {
   },
 }
 
-async function readContext(): Promise<{ ctx: ReminderContext; reminders: Settings['reminders'] } | null> {
+async function readContext(): Promise<{ ctx: ReminderContext; reminders: Settings['reminders']; split: Split | null; splitDays: SplitDay[] } | null> {
   const today = toISODate()
   const settings = await db.settings.get('app')
   if (!settings?.onboarded) return null
@@ -63,6 +64,8 @@ async function readContext(): Promise<{ ctx: ReminderContext; reminders: Setting
   ])
   return {
     reminders: settings.reminders,
+    split: split ?? null,
+    splitDays: days,
     ctx: {
       trainingDay: split ? (planForDate(split, days, new Date()).day?.name ?? null) : null,
       trainedToday: workoutsToday > 0,
@@ -93,15 +96,21 @@ async function check() {
     return emit()
   }
   const handled = loadHandled(today)
+  const native = isNativeApp()
   const list = dueReminders(new Date(), data.reminders, data.ctx, new Set(handled.dismissed))
   for (const r of list) {
     if (handled.notified.includes(r.kind)) continue
     handled.notified.push(r.kind)
     saveHandled(handled)
-    void showReminderNotification(r)
+    // In the Android app, Android already showed it at the right time.
+    if (!native) void showReminderNotification(r)
   }
   due = list
   emit()
+  if (native) {
+    const plan = planReminders(new Date(), data.reminders, { ...data.ctx, split: data.split, splitDays: data.splitDays }, new Set([...handled.dismissed, ...handled.notified]))
+    void import('../native/reminders').then((m) => m.syncNativeReminders(plan))
+  }
 }
 
 export function dismissReminder(kind: ReminderKind) {
@@ -125,6 +134,7 @@ export function startReminderEngine() {
 }
 
 /** For the "Send test notification" button. */
-export function testReminderNotification() {
+export async function testReminderNotification() {
+  if (isNativeApp()) return (await import('../native/reminders')).testNativeNotification().then(() => true)
   return showReminderNotification({ kind: 'water', title: 'Reminders are on', body: 'This is how reminders will look.', url: '/' })
 }

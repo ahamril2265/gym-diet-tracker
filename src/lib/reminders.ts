@@ -1,4 +1,5 @@
-import type { Settings } from '../db/types'
+import type { Settings, Split, SplitDay } from '../db/types'
+import { planForDate } from './calc/schedule'
 
 export type ReminderKind = 'workout' | 'weighIn' | 'water'
 
@@ -76,6 +77,67 @@ export function nextReminderCheck(now: Date, reminders: Settings['reminders']): 
   }
   return at
 }
+
+/** A reminder to hand to the phone's own scheduler (Android app), so it fires with the app closed. */
+export interface PlannedReminder {
+  /** Stable per kind + day, so re-planning replaces rather than duplicates. */
+  id: number
+  kind: ReminderKind
+  at: Date
+  title: string
+  body: string
+  url: string
+}
+
+const KIND_NUM: Record<ReminderKind, number> = { workout: 1, weighIn: 2, water: 3 }
+
+/** Local calendar day number, for ids that are stable across re-plans. */
+const dayNumber = (d: Date) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5)
+
+/**
+ * The next `days` days of reminders. Today's are left out once their condition is met (trained,
+ * weighed in, water goal reached) or the user dismissed/was already shown them; future days assume
+ * nothing is done yet. Workout reminders only fall on training days of the active split. Re-planned
+ * whenever the app opens or the data changes, so a phone that's never opened just runs out after
+ * `days` days rather than nagging forever. Pure, so it's easy to test.
+ */
+export function planReminders(
+  now: Date,
+  reminders: Settings['reminders'],
+  ctx: ReminderContext & { split: Split | null; splitDays: SplitDay[] },
+  handled: ReadonlySet<ReminderKind> = new Set(),
+  days = 14,
+): PlannedReminder[] {
+  const out: PlannedReminder[] = []
+  for (let i = 0; i < days; i++) {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i)
+    const today = i === 0
+    for (const kind of Object.keys(KIND_NUM) as ReminderKind[]) {
+      const r = reminders[kind]
+      if (!r.enabled) continue
+      const m = minutesOf(r.time)
+      const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), Math.floor(m / 60), m % 60)
+      if (at <= now) continue
+      if (today && handled.has(kind)) continue
+      const id = KIND_NUM[kind] * 100_000 + (dayNumber(day) % 100_000)
+      if (kind === 'workout') {
+        const name = ctx.split ? planForDate(ctx.split, ctx.splitDays, day).day?.name : undefined
+        if (!name || (today && ctx.trainedToday)) continue
+        out.push({ id, kind, at, title: 'Time to train', body: `${name} day is on the plan today.`, url: '/' })
+      } else if (kind === 'weighIn') {
+        if (today && ctx.weighedToday) continue
+        out.push({ id, kind, at, title: 'Weigh-in', body: 'Log your weight — mornings before breakfast give the steadiest trend.', url: '/progress/body' })
+      } else {
+        if (today && ctx.water >= ctx.waterGoal) continue
+        out.push({ id, kind, at, title: 'Drink some water', body: `Aim for ${ctx.waterGoal} glasses today. Tap to log one.`, url: '/' })
+      }
+    }
+  }
+  return out.sort((a, b) => a.at.getTime() - b.at.getTime())
+}
+
+/** Ids `planReminders` can produce, so the native scheduler only touches its own notifications. */
+export const isPlannedReminderId = (id: number) => id >= 100_000 && id < 400_000
 
 export type NotifySupport ='granted' | 'default' | 'denied' | 'unsupported'
 

@@ -7,7 +7,7 @@ import { TabBar } from './TabBar'
 export function TabLayout() {
   return (
     <>
-      <main className="px-4 pb-[calc(84px+32px)] pt-[calc(env(safe-area-inset-top)+20px)]">
+      <main className="px-4 pb-[calc(84px+32px)] pt-[calc(var(--safe-area-inset-top,env(safe-area-inset-top))+20px)]">
         <Suspense fallback={<ScreenSkeleton />}>
           <Outlet />
         </Suspense>

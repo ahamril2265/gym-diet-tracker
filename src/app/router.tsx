@@ -4,6 +4,7 @@ import { db } from '../db/db'
 import { FullScreenLayout, TabLayout } from './AppLayout'
 import { GlobalNotices } from './GlobalNotices'
 import { RouteError } from './RouteError'
+import { isNativeApp } from '../native/platform'
 import { UpdatePrompt } from './UpdatePrompt'
 
 /** Lazy-load a screen module's default export so each screen is its own chunk. */
@@ -26,7 +27,8 @@ function Root() {
     <div className="mx-auto min-h-dvh max-w-app bg-bg min-[431px]:border-x min-[431px]:border-divider">
       <Outlet />
       <ScrollRestoration />
-      <UpdatePrompt />
+      {/* The Android app ships its files inside the APK, so it has no service worker to update. */}
+      {!isNativeApp() && <UpdatePrompt />}
       <GlobalNotices />
     </div>
   )

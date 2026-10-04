@@ -75,6 +75,36 @@ security headers, including a Content-Security-Policy that only allows Google an
 2. Or without Git: `npm run build`, then drag the `dist` folder onto
    [app.netlify.com/drop](https://app.netlify.com/drop) — or `npx netlify deploy --prod --dir dist`.
 
+## Android app (reminders and workout clock with the app closed)
+
+A web app stops when you leave it, so the repo also builds a real Android app (Capacitor) from the same
+code. It adds what the browser can't do:
+
+- **Reminders fire with the app closed** (and after a reboot). Android schedules them; logging a weigh-in,
+  workout or your water goal cancels that day's reminder.
+- **Live workout notification**: a ticking workout clock, or a rest countdown with **+15 s** and **Skip rest**
+  buttons, on the lock screen and in the notification shade. Tap it to jump back to the workout.
+- **Rest-over alarm** with sound and vibration even when the phone is locked. For to-the-second timing,
+  allow *Alarms & reminders* (Me → Reminders shows a button when it's off).
+- Screen stays on during a workout; the hardware back button closes sheets, then goes back.
+
+Battery: nothing runs in the background. Android draws the ticking clock itself and the rest alarm is a
+single scheduled wake-up. Android's cloud backup is turned off for the app (health data stays on the phone).
+
+### Build it
+
+1. Install **[Android Studio](https://developer.android.com/studio)** (it includes the Android SDK and the
+   Java 21 runtime the build needs).
+2. `npm run android:sync` — builds the web app and copies it into `android/`.
+3. `npm run android:open` — opens the project in Android Studio. Plug in your phone with USB debugging on
+   (Settings → About phone → tap *Build number* 7 times → Developer options → USB debugging) and press **Run**.
+4. For an installable file: Android Studio → *Build → Generate Signed App Bundle / APK*. Keep the keystore
+   safe; Play Store updates must be signed with the same key.
+
+After changing web code, run `npm run android:sync` again. After changing `public/logo.svg`, run
+`npm run android:assets`. The app id is `com.gymdiettracker.app` (in `capacitor.config.ts`); it can't
+change once the app is on Google Play.
+
 ## Install to your home screen
 
 - **Android (Chrome):** open your deployed URL → menu ⋮ → **Install app** (or the install banner).
@@ -154,6 +184,8 @@ device. If you change what data the app sends anywhere, update `src/features/leg
 | `npm run typecheck` | TypeScript strict check |
 | `npm run build` | Type-check + production build with service worker and icons |
 | `npm run preview` | Serve the production build on http://localhost:4173 |
+| `npm run android:sync` / `android:open` | Build and copy into the Android project / open it in Android Studio |
+| `npm run android:assets` | Regenerate Android icons and splash from `public/logo.svg` |
 
 **Stack:** Vite 8, React 18, TypeScript (strict), Tailwind CSS 3.4, React Router 7, Dexie (IndexedDB),
 Recharts, vite-plugin-pwa (Workbox), @zxing/browser (barcode fallback), @google/genai, Vitest.
@@ -185,8 +217,11 @@ respect *reduce motion*. Charts don't animate. Progress photos are stored at ≤
 
 ## Known limitations
 
-- **Reminders** fire while the app is open or recently used. Web apps can't schedule alarms while fully
-  closed without a push server, so missed reminders appear as banners on Today when you next open the app.
+- **Reminders (web version)** fire while the app is open or recently used. Web apps can't schedule alarms
+  while fully closed without a push server, so missed reminders appear as banners on Today when you next
+  open the app. The Android app has no such limit. If the Android app isn't opened for 14 days, its
+  scheduled reminders run out until it's opened again.
+- **iPhone app**: not built yet (needs a Mac with Xcode); iPhone users use the web version.
 - **Rest timer** beeps at zero only while the app is in the foreground (the screen is kept awake during a
   workout). iPhones don't support vibration, and the beep is silent with the ringer switch off.
 - **Barcode torch** works only where the browser exposes it (mostly Android Chrome).

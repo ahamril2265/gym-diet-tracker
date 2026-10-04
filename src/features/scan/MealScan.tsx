@@ -215,7 +215,7 @@ function BlockedPanel({ reason }: { reason: 'no-key' | 'offline' }) {
 function PhotoWithBoxes({ photo, items, dim }: { photo: string; items: MealItem[]; dim: boolean }) {
   const [ratio, setRatio] = useState<number | null>(null)
   return (
-    <div className={cx('absolute inset-x-0 top-0 flex items-center justify-center bg-black pb-3 pt-[calc(env(safe-area-inset-top)+60px)]', PHOTO_AREA)}>
+    <div className={cx('absolute inset-x-0 top-0 flex items-center justify-center bg-black pb-3 pt-[calc(var(--safe-area-inset-top,env(safe-area-inset-top))+60px)]', PHOTO_AREA)}>
       <div className="relative max-h-full max-w-full" style={ratio ? { aspectRatio: String(ratio), height: '100%' } : undefined}>
         <img
           src={photo}

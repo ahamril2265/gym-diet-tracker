@@ -21,7 +21,7 @@ export function RestTimerCard({ workoutId }: { workoutId: string }) {
   return (
     <section
       aria-label="Rest timer"
-      className="sticky top-[calc(env(safe-area-inset-top)+60px)] z-20 rounded-card border-2 border-accent bg-surface p-4 shadow-lg shadow-black/40"
+      className="sticky top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top))+60px)] z-20 rounded-card border-2 border-accent bg-surface p-4 shadow-lg shadow-black/40"
     >
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">

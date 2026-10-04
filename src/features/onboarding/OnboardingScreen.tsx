@@ -89,7 +89,7 @@ export default function OnboardingScreen() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <div className="flex-1 px-4 pb-8 pt-[calc(env(safe-area-inset-top)+20px)]">
+      <div className="flex-1 px-4 pb-8 pt-[calc(var(--safe-area-inset-top,env(safe-area-inset-top))+20px)]">
         <div className="flex gap-1.5" aria-hidden="true">
           {STEPS.map((s, i) => (
             <span key={s} className={cx('h-1.5 flex-1 rounded-full', i <= step ? 'bg-accent' : 'bg-surface-2')} />

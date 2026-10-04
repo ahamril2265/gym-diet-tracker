@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Gym &amp; Diet</string>
+    <string name="title_activity_main">Gym &amp; Diet</string>
+    <string name="package_name">com.gymdiettracker.app</string>
+    <string name="custom_url_scheme">com.gymdiettracker.app</string>
+</resources>

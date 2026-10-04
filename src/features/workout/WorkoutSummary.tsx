@@ -17,7 +17,7 @@ export function WorkoutSummary({ data, unit, justFinished }: { data: WorkoutData
   const summary = useMemo(() => summarizeSession(workout, sets, bests), [workout, sets, bests])
 
   return (
-    <div className="flex min-h-dvh flex-col gap-4 px-4 pb-10 pt-[calc(env(safe-area-inset-top)+12px)]">
+    <div className="flex min-h-dvh flex-col gap-4 px-4 pb-10 pt-[calc(var(--safe-area-inset-top,env(safe-area-inset-top))+12px)]">
       <header className="-mx-2 flex items-center gap-1">
         <IconButton label="Back" variant="ghost" onClick={() => (justFinished ? navigate('/', { replace: true }) : navigate(-1))}>
           <ChevronLeft size={24} aria-hidden="true" />

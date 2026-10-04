@@ -11,7 +11,7 @@ function LegalPage({ title, children }: { title: string; children: ReactNode }) 
   const navigate = useNavigate()
   const back = () => (window.history.length > 1 ? navigate(-1) : navigate('/', { replace: true }))
   return (
-    <div className="min-h-dvh px-4 pb-12 pt-[calc(env(safe-area-inset-top)+12px)]">
+    <div className="min-h-dvh px-4 pb-12 pt-[calc(var(--safe-area-inset-top,env(safe-area-inset-top))+12px)]">
       <IconButton label="Back" variant="ghost" onClick={back} className="-ml-2">
         <ChevronLeft size={24} aria-hidden="true" />
       </IconButton>

@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { isNativeApp } from '../native/platform'
 
 /*
  * Sound, vibration and screen wake lock. All optional browser features: every call is guarded and
@@ -53,7 +54,14 @@ export const haptic = () => vibrate(12)
 /** Keeps the screen on while `active` so the rest timer can sound. Re-acquired after tab switches. */
 export function useWakeLock(active: boolean): void {
   useEffect(() => {
-    if (!active || !('wakeLock' in navigator)) return
+    if (!active) return
+    if (isNativeApp()) {
+      // Android app: the WebView has no Wake Lock API, so the native side keeps the screen on.
+      const native = import('../native/workoutClock')
+      void native.then((m) => m.setKeepAwake(true))
+      return () => void native.then((m) => m.setKeepAwake(false))
+    }
+    if (!('wakeLock' in navigator)) return
     let lock: WakeLockSentinel | null = null
     let cancelled = false
     const acquire = async () => {

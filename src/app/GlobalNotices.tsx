@@ -46,7 +46,7 @@ export function GlobalNotices() {
   }, [failure])
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top)+8px)] z-50 mx-auto flex max-w-app flex-col gap-2 px-4">
+    <div className="pointer-events-none fixed inset-x-0 top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top))+8px)] z-50 mx-auto flex max-w-app flex-col gap-2 px-4">
       {!online && !offlineDismissed && (
         <div role="status" className="pointer-events-auto flex items-center gap-2 rounded-card border border-border bg-surface-2 py-1.5 pl-3 pr-1 shadow-lg shadow-black/40">
           <CloudOff size={18} className="shrink-0 text-water" aria-hidden="true" />

@@ -116,7 +116,7 @@ export default function EatScreen() {
       <Link
         to={`/scan/meal?${query}`}
         aria-label="Scan a meal with the camera"
-        className="fixed bottom-[calc(84px+env(safe-area-inset-bottom)+16px)] right-[max(16px,calc(50%-215px+16px))] z-30 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg shadow-black/50 active:brightness-95"
+        className="fixed bottom-[calc(84px+var(--safe-area-inset-bottom,env(safe-area-inset-bottom))+16px)] right-[max(16px,calc(50%-215px+16px))] z-30 flex h-14 w-14 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg shadow-black/50 active:brightness-95"
       >
         <Camera size={24} aria-hidden="true" />
       </Link>

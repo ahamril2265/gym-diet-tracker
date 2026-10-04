@@ -42,7 +42,8 @@ export default defineConfig(({ mode, command }) => {
           globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}', '**/*latin-*.woff2', '**/*latin-wght*.woff2'],
           // The Gemini SDK and ZXing are big and only needed when scanning (Gemini needs internet anyway;
           // ZXing is the iOS barcode fallback), so they're cached on first use instead of at install.
-          globIgnores: ['**/vendor-genai-*.js', '**/vendor-zxing-*.js'],
+          // Capacitor is only used inside the Android app, which never runs the service worker.
+          globIgnores: ['**/vendor-genai-*.js', '**/vendor-zxing-*.js', '**/vendor-capacitor-*.js'],
           navigateFallback: 'index.html',
           cleanupOutdatedCaches: true,
           runtimeCaching: [
@@ -76,6 +77,7 @@ export default defineConfig(({ mode, command }) => {
             groups: [
               { name: 'vendor-genai', test: /node_modules[\\/]@google[\\/]genai/ },
               { name: 'vendor-zxing', test: /node_modules[\\/]@zxing[\\/]/ },
+              { name: 'vendor-capacitor', test: /node_modules[\\/]@capacitor[\\/]/ },
             ],
           },
         },
