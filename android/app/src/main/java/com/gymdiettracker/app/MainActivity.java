@@ -11,5 +11,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WorkoutClockPlugin.class);
         registerPlugin(CameraTempPlugin.class);
         super.onCreate(savedInstanceState);
+        // Only the "r8test" build: lets automated tests inspect the shrunk app. Never true in release.
+        if (BuildConfig.FORCE_WEBVIEW_DEBUG) android.webkit.WebView.setWebContentsDebuggingEnabled(true);
     }
 }

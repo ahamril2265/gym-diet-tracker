@@ -104,6 +104,23 @@ single scheduled wake-up. Android's cloud backup is turned off for the app (heal
 4. For an installable file: Android Studio → *Build → Generate Signed App Bundle / APK*. Keep the keystore
    safe; Play Store updates must be signed with the same key.
 
+### Release build (Google Play)
+
+1. Bump `version` in `package.json` (e.g. `1.0.1`). Android's `versionName` and `versionCode`
+   (`major*10000 + minor*100 + patch`, which Play requires to increase) are derived from it.
+2. `npm run android:sync`, then in `android/`:
+   `./gradlew bundleRelease` → `app/build/outputs/bundle/release/app-release.aab` (upload this to Play).
+   `./gradlew assembleRelease` gives a signed APK for installing on your own phone.
+   Add `-Pgdt.r8=true` to shrink the app with R8 (about half the size; tested).
+3. Signing uses the **upload key** in `%USERPROFILE%\.gym-diet-signing\` via the git-ignored
+   `android/keystore.properties`. **Back up that folder** (it also has a README); never commit it. Enrol in
+   *Play App Signing* when you create the app, so Google holds the real app-signing key and a lost upload
+   key can be reset.
+4. Run Gradle with Android Studio's JDK, e.g. `JAVA_HOME="C:/Program Files/Android/Android Studio/jbr"`.
+
+`./gradlew assembleR8test` builds a shrunk copy ("Gym and Diet R8 test", id `…app.r8test`) that installs
+next to your normal app, for checking R8 on a phone without touching your data.
+
 After changing web code, run `npm run android:sync` again. After changing `public/logo.svg`, run
 `npm run android:assets`. The app id is `com.gymdiettracker.app` (in `capacitor.config.ts`); it can't
 change once the app is on Google Play.

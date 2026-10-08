@@ -1,5 +1,17 @@
 apply plugin: 'com.android.application'
 
+// One version for web and Android: package.json. versionCode (what Google Play compares) is derived from
+// it as major*10000 + minor*100 + patch, so bumping package.json is all a release needs.
+def appVersion = new groovy.json.JsonSlurper().parse(rootProject.file('../package.json')).version as String
+def versionParts = appVersion.tokenize('.-')
+def appVersionCode = (versionParts[0] as int) * 10000 + (versionParts[1] as int) * 100 + (versionParts[2] as int)
+
+// Release signing (upload key). keystore.properties is git-ignored and points at a keystore kept outside
+// the repo; without it, release builds are produced unsigned. See README -> "Release build".
+def keystorePropsFile = rootProject.file('keystore.properties')
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) keystorePropsFile.withInputStream { keystoreProps.load(it) }
+
 android {
     namespace = "com.gymdiettracker.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +19,8 @@ android {
         applicationId "com.gymdiettracker.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode appVersionCode
+        versionName appVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,9 +28,45 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
-    buildTypes {
+    signingConfigs {
         release {
-            minifyEnabled false
+            if (keystorePropsFile.exists()) {
+                storeFile file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
+    }
+    buildFeatures {
+        buildConfig true
+    }
+    buildTypes {
+        debug {
+            buildConfigField 'boolean', 'FORCE_WEBVIEW_DEBUG', 'false'
+        }
+        // Shrunk like a release but installable next to your normal app (own id, debug key) so R8 can be
+        // tested on a phone with real data. Its WebView can be inspected for automated checks.
+        r8test {
+            initWith debug
+            debuggable false
+            minifyEnabled true
+            shrinkResources true
+            applicationIdSuffix '.r8test'
+            versionNameSuffix '-r8test'
+            matchingFallbacks = ['release']
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            buildConfigField 'boolean', 'FORCE_WEBVIEW_DEBUG', 'true'
+            resValue 'string', 'app_name', 'Gym and Diet R8 test'
+            resValue 'string', 'title_activity_main', 'Gym and Diet R8 test'
+        }
+        release {
+            buildConfigField 'boolean', 'FORCE_WEBVIEW_DEBUG', 'false'
+            if (keystorePropsFile.exists()) signingConfig signingConfigs.release
+            // Code shrinking (R8): off by default; try it with `./gradlew bundleRelease -Pgdt.r8=true`.
+            def useR8 = (findProperty('gdt.r8') ?: 'false').toString().toBoolean()
+            minifyEnabled useR8
+            shrinkResources useR8
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
