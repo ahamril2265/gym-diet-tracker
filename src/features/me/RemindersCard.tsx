@@ -150,7 +150,7 @@ export function RemindersCard({ settings }: { settings: Settings }) {
   )
 }
 
-/** Android 12+: rest-over alarms are only to-the-second with the "Alarms & reminders" permission. */
+/** Android 12+: reminders and rest-over alarms are only on time with the "Alarms & reminders" permission. */
 function ExactAlarmRow() {
   const [granted, setGranted] = useState<boolean | null>(null)
   useEffect(() => {
@@ -167,8 +167,8 @@ function ExactAlarmRow() {
       <p className="flex items-start gap-2 text-[13px] font-semibold text-muted">
         <AlarmClock size={16} className={granted ? 'mt-px shrink-0 text-accent' : 'mt-px shrink-0'} aria-hidden="true" />
         {granted
-          ? 'Rest-over alarms ring on time, even with the screen off.'
-          : 'Rest-over alarms may ring a little late while the screen is off. Allow “Alarms & reminders” for on-time alerts.'}
+          ? 'Reminders and rest-over alarms arrive on time, even with the screen off.'
+          : 'With the screen off, Android may deliver reminders and rest-over alarms late. Allow “Alarms & reminders” for on-time alerts.'}
       </p>
       {!granted && (
         <Button

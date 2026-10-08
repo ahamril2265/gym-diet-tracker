@@ -1,10 +1,11 @@
 import { X } from 'lucide-react'
-import { useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { IconButton } from '../../components/Button'
 import { cx } from '../../components/cx'
 import { useNow } from '../../hooks/useNow'
 import { formatClock } from '../../lib/format'
 import { remainingMs, restTimer } from '../../lib/restTimer'
+import { isNativeApp } from '../../native/platform'
 
 const subscribe = (fn: () => void) => restTimer.subscribe(fn)
 
@@ -63,6 +64,36 @@ export function RestTimerCard({ workoutId }: { workoutId: string }) {
       <p className="sr-only" aria-live="assertive">
         {state.done ? 'Rest over' : ''}
       </p>
+      {!state.done && isNativeApp() && <ExactAlarmHint />}
     </section>
+  )
+}
+
+/**
+ * Android app: without the "Alarms & reminders" permission (off by default since Android 14) the rest-over
+ * alert can arrive a minute late when the phone is locked. Offer the one-tap fix right where it matters.
+ */
+function ExactAlarmHint() {
+  const [granted, setGranted] = useState(true)
+  useEffect(() => {
+    const check = () =>
+      void import('../../native/workoutClockPlugin').then(async ({ WorkoutClock }) => setGranted((await WorkoutClock.exactAlarmStatus()).granted))
+    check()
+    const onVis = () => document.visibilityState === 'visible' && check()
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [])
+  if (granted) return null
+  return (
+    <div className="mt-3 flex items-center justify-between gap-3 border-t border-divider pt-3">
+      <p className="text-[12px] font-semibold text-muted">With the phone locked, the rest-over alert may be up to a minute late.</p>
+      <button
+        type="button"
+        onClick={() => void import('../../native/workoutClockPlugin').then(({ WorkoutClock }) => WorkoutClock.openExactAlarmSettings())}
+        className="h-11 shrink-0 rounded-btn border border-border bg-surface-2 px-3 text-[13px] font-bold active:bg-border"
+      >
+        Allow on-time alerts
+      </button>
+    </div>
   )
 }

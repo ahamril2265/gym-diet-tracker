@@ -200,12 +200,21 @@ final class WorkoutClock {
             .setContentIntent(openApp(c, "/workout/" + s.workoutId, 0));
 
         if (resting) {
+            // A new rest makes any earlier "Rest over" alert stale.
+            nm.cancel(ALERT_ID);
             b.setWhen(s.restEndAt)
-                .setChronometerCountDown(true)
                 .setContentTitle("Rest · " + s.title)
-                .setContentText(s.nextLabel != null ? "Next: " + s.nextLabel : "Next set when the timer ends")
                 .addAction(0, "+15 s", broadcast(c, ACTION_ADD, 1))
                 .addAction(0, "Skip rest", broadcast(c, ACTION_SKIP, 2));
+            String next = s.nextLabel != null ? "Next: " + s.nextLabel : "Next set when the timer ends";
+            if (canScheduleExact(c)) {
+                b.setChronometerCountDown(true).setContentText(next);
+            } else {
+                // Without "Alarms & reminders" Android may deliver the rest-over alarm a minute late, and a
+                // countdown would run past zero while it waits. Show the end time instead.
+                String at = java.text.DateFormat.getTimeInstance(java.text.DateFormat.MEDIUM).format(new java.util.Date(s.restEndAt));
+                b.setUsesChronometer(false).setContentText("Rest ends at " + at + " · " + next);
+            }
         } else {
             b.setWhen(s.startedAt)
                 .setChronometerCountDown(false)
@@ -216,7 +225,7 @@ final class WorkoutClock {
     }
 
     @SuppressWarnings("MissingPermission")
-    private static void postAlert(Context c, State s) {
+    static void postAlert(Context c, State s) {
         if (!canPost(c)) return;
         ensureChannels(c);
         NotificationCompat.Builder b = new NotificationCompat.Builder(c, CHANNEL_ALERT)

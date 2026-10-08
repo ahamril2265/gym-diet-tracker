@@ -84,8 +84,11 @@ code. It adds what the browser can't do:
   workout or your water goal cancels that day's reminder.
 - **Live workout notification**: a ticking workout clock, or a rest countdown with **+15 s** and **Skip rest**
   buttons, on the lock screen and in the notification shade. Tap it to jump back to the workout.
-- **Rest-over alarm** with sound and vibration even when the phone is locked. For to-the-second timing,
-  allow *Alarms & reminders* (Me → Reminders shows a button when it's off).
+- **Rest-over alarm** with sound and vibration even when the phone is locked or the app was closed.
+- **Alarms & reminders permission:** Android 14+ turns it off by default. Without it Android delivers
+  alarms late when the phone is locked (a rest alert ~1 minute late in testing; reminders can be later),
+  and the notification shows "Rest ends at 6:42:30 PM" instead of a countdown. The rest timer card and
+  Me → Reminders offer a one-tap **Allow on-time alerts**; with it, alerts arrive on time.
 - Screen stays on during a workout; the hardware back button closes sheets, then goes back.
 
 Battery: nothing runs in the background. Android draws the ticking clock itself and the rest alarm is a

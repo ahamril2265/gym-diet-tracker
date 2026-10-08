@@ -24,8 +24,33 @@ function ensureChannel() {
   return channelReady
 }
 
-export async function syncNativeReminders(plan: PlannedReminder[]): Promise<void> {
-  const key = JSON.stringify(plan.map((p) => [p.id, p.at.getTime(), p.body]))
+/**
+ * The notifications plugin opens Android's "Alarms & reminders" settings page by itself if asked for an
+ * exact alarm without that permission, and only schedules once the user comes back. So ask for exact
+ * timing only when it's already allowed; otherwise use normal alarms (Android may deliver them a little
+ * late) without any surprise settings page.
+ */
+async function exactAllowed(): Promise<boolean> {
+  try {
+    const { WorkoutClock } = await import('./workoutClockPlugin')
+    return (await WorkoutClock.exactAlarmStatus()).granted
+  } catch {
+    return false
+  }
+}
+
+// Calls can overlap (e.g. a toggle and a time change in quick succession); run them one after another so
+// one sync's cancel can't wipe out another's schedule.
+let queue: Promise<void> = Promise.resolve()
+
+export function syncNativeReminders(plan: PlannedReminder[]): Promise<void> {
+  queue = queue.then(() => doSync(plan))
+  return queue
+}
+
+async function doSync(plan: PlannedReminder[]): Promise<void> {
+  const exact = await exactAllowed()
+  const key = JSON.stringify([exact, plan.map((p) => [p.id, p.at.getTime(), p.body])])
   if (key === lastPlan) return
   lastPlan = key
   try {
@@ -42,8 +67,8 @@ export async function syncNativeReminders(plan: PlannedReminder[]): Promise<void
         channelId: CHANNEL,
         smallIcon: 'ic_stat_flame',
         iconColor: '#FFB627',
-        // Reminders don't need to-the-second timing; letting Android batch them saves battery.
         schedule: { at: p.at, allowWhileIdle: true },
+        isExactNotification: exact,
         extra: { url: p.url },
       })),
     })
@@ -83,6 +108,7 @@ export async function testNativeNotification(): Promise<void> {
         smallIcon: 'ic_stat_flame',
         iconColor: '#FFB627',
         schedule: { at: new Date(Date.now() + 1000) },
+        isExactNotification: false,
         extra: { url: '/' },
       },
     ],

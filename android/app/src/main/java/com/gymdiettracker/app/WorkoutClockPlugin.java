@@ -47,6 +47,10 @@ public class WorkoutClockPlugin extends Plugin {
     @Override
     protected void handleOnResume() {
         WorkoutClock.appVisible = true;
+        // The user may have just allowed "Alarms & reminders" in Settings: re-arm the rest alarm as exact
+        // and switch the notification back to a live countdown.
+        WorkoutClock.scheduleAlarm(getContext());
+        WorkoutClock.render(getContext());
     }
 
     @Override
@@ -85,7 +89,14 @@ public class WorkoutClockPlugin extends Plugin {
         Long restTotalMs = longOf(call, "restTotalMs");
         s.restTotalMs = restTotalMs != null ? restTotalMs : 0;
         s.nextLabel = call.getString("nextLabel");
+        // The web app's own timer often sees a rest end before the alarm does (its process is still alive in
+        // the background) and reports "not resting", which cancels the alarm. If that happens while the app
+        // is off screen, the rest ended naturally (not skipped in the app), so ring the alert here instead.
+        WorkoutClock.State prev = WorkoutClock.load(getContext());
+        boolean endedNaturally =
+            prev != null && workoutId.equals(prev.workoutId) && prev.restEndAt > 0 && prev.restEndAt <= System.currentTimeMillis() + 1500 && s.restEndAt == 0;
         WorkoutClock.save(getContext(), s);
+        if (endedNaturally && !WorkoutClock.appVisible) WorkoutClock.postAlert(getContext(), prev);
         WorkoutClock.scheduleAlarm(getContext());
         WorkoutClock.render(getContext());
         call.resolve();

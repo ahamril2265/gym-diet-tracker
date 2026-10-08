@@ -8,7 +8,8 @@ export function installRestAlarm(): void {
   restTimer.setOnDone(() => {
     // In the Android app a rest that ended while you were away was already announced by the native
     // alarm, so don't beep again when the app comes back.
-    if (isNativeApp() && Date.now() - visibleAt < 1500) return
+    // Off screen, Android's own alert rings instead (the WebView may not be allowed to play sound).
+    if (isNativeApp() && (document.visibilityState !== 'visible' || Date.now() - visibleAt < 1500)) return
     playRestDone()
     vibrate([300, 120, 300])
   })
