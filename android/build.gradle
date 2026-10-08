@@ -24,6 +24,19 @@ allprojects {
     }
 }
 
+// Android Studio bundles only JDK 25, but Capacitor plugins pin a Kotlin JVM toolchain of 21. Compile them
+// with the bundled JDK while still emitting Java 21 bytecode, so no extra JDK has to be installed.
+subprojects { p ->
+    p.afterEvaluate {
+        def kotlinExt = p.extensions.findByName('kotlin')
+        if (kotlinExt != null) {
+            kotlinExt.jvmToolchain(25)
+            def JvmTarget = kotlinExt.class.classLoader.loadClass('org.jetbrains.kotlin.gradle.dsl.JvmTarget')
+            kotlinExt.compilerOptions.jvmTarget.set(JvmTarget.JVM_21)
+        }
+    }
+}
+
 task clean(type: Delete) {
     delete rootProject.buildDir
 }
