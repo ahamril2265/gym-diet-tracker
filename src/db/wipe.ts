@@ -1,11 +1,13 @@
 import { restTimer } from '../lib/restTimer'
+import { isNativeApp } from '../native/platform'
 import type { AppDB } from './db'
 import { initDb } from './init'
 
 /**
  * "Delete all my data": empties every table (profile, logs, photos, key, consents), the app's
- * localStorage keys and the cached Open Food Facts images, then re-creates the default settings so
- * the app starts fresh at onboarding. The offline app files stay so the app still opens offline.
+ * localStorage keys, the cached Open Food Facts images and (Android) leftover camera originals, then
+ * re-creates the default settings so the app starts fresh at onboarding. The offline app files stay so
+ * the app still opens offline.
  */
 export async function wipeAllData(db: AppDB): Promise<void> {
   restTimer.stop()
@@ -24,5 +26,7 @@ export async function wipeAllData(db: AppDB): Promise<void> {
   } catch {
     // Cache API unavailable.
   }
+  // Android app: full-size camera originals left in the app's Pictures folder.
+  if (isNativeApp()) await (await import('../native/cameraTemp')).clearCameraTemp()
   await initDb(db)
 }

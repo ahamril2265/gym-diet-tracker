@@ -13,7 +13,7 @@ import { AiError } from '../../lib/ai/errors'
 import { scaleMealItem, type MealItem } from '../../lib/ai/parse'
 import { formatQty, MEAL_LABEL, MEALS, portionLabel, portionStep, stepQuantity, sumMacros } from '../../lib/calc/nutrition'
 import { haptic } from '../../lib/feedback'
-import { captureVideoFrame, compressImage } from '../../lib/image'
+import { captureVideoFrame, compressImage, releasePickedPhoto } from '../../lib/image'
 import { CameraView, PHOTO_AREA, PhotoPicker, ScanPanel, ScanTopBar, Shutter, type ScanMode } from './ScanChrome'
 import { useAiConsent } from './useAiConsent'
 
@@ -81,7 +81,7 @@ export function MealScan({ meal: initialMeal, date, apiKey, aiConsented, onClose
 
   const pick = async (file: File) => {
     try {
-      const blob = await compressImage(file)
+      const blob = await compressImage(file).finally(releasePickedPhoto)
       consent.run(() => void analyze(blob))
     } catch {
       setPhase({ kind: 'error', message: 'That file couldn’t be opened as a photo.' })

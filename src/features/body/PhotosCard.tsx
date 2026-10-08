@@ -13,7 +13,7 @@ import { describeFailure } from '../../app/GlobalNotices'
 import { useBlobUrl } from '../../hooks/useBlobUrl'
 import { fromISODate } from '../../lib/date'
 import { formatShortDate } from '../../lib/format'
-import { compressImage } from '../../lib/image'
+import { compressImage, releasePickedPhoto } from '../../lib/image'
 import { round, weightFromKg } from '../../lib/units'
 
 const POSES: { value: PhotoPose; label: string }[] = [
@@ -49,7 +49,7 @@ export function PhotosCard({ unit }: { unit: WeightUnit }) {
     setError(null)
     try {
       // Plenty of detail for side-by-side comparisons (~150–250 KB), plus a ~15 KB grid thumbnail.
-      const [full, thumb] = await Promise.all([compressImage(file, 1280, 0.82), compressImage(file, THUMB_DIM, 0.7)])
+      const [full, thumb] = await Promise.all([compressImage(file, 1280, 0.82), compressImage(file, THUMB_DIM, 0.7)]).finally(releasePickedPhoto)
       await addPhoto(pose, full, undefined, thumb)
     } catch (e) {
       setError(describeFailure(e)?.startsWith('Your phone is out of space') ? describeFailure(e) : 'That file couldn’t be saved as a photo.')

@@ -1,5 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Only the folders Capacitor actually shares: the camera's temporary photo (Pictures in app-specific
+  storage, cleaned up by CameraTempPlugin) and cached notification attachments. Was the whole external
+  storage root, which is far broader than needed.
+-->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
-    <external-path name="my_images" path="." />
-    <cache-path name="my_cache_images" path="." />
+    <external-files-path name="camera_photos" path="Pictures/" />
+    <external-cache-path name="external_cache" path="." />
+    <cache-path name="cache" path="." />
 </paths>

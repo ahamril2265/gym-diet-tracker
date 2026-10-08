@@ -16,7 +16,7 @@ import { AiError } from '../../lib/ai/errors'
 import { normalizeBarcode } from '../../lib/barcode'
 import { MEAL_LABEL, MEALS, scaleMacros } from '../../lib/calc/nutrition'
 import { haptic } from '../../lib/feedback'
-import { captureVideoFrame, compressImage } from '../../lib/image'
+import { captureVideoFrame, compressImage, releasePickedPhoto } from '../../lib/image'
 import { lookupBarcode, OffError, offProductToFood } from '../../lib/off'
 import { startScanner } from '../../lib/scanner'
 import { FoodEditorSheet, type FoodPrefill } from '../eat/FoodEditorSheet'
@@ -154,7 +154,7 @@ export function BarcodeScan({ meal, date, apiKey, aiConsented, onClose, onSwitch
           </Button>
         ) : phase.kind === 'label' ? (
           <PhotoPicker
-            onFile={(f) => void compressImage(f).then((b) => readLabel(b, phase.code, phase.base))}
+            onFile={(f) => void compressImage(f).finally(releasePickedPhoto).then((b) => readLabel(b, phase.code, phase.base))}
             className="inline-flex h-12 items-center gap-2 rounded-btn bg-accent px-5 font-bold text-on-accent"
           >
             <Images size={18} aria-hidden="true" /> Pick a photo of the label
@@ -185,7 +185,7 @@ export function BarcodeScan({ meal, date, apiKey, aiConsented, onClose, onSwitch
           <ScanFrame aspect="label" label="Fit the nutrition table inside the frame" />
           <div className="pb-safe absolute inset-x-0 bottom-0 z-20 mb-6 flex items-center justify-around px-6">
             <PhotoPicker
-              onFile={(f) => void compressImage(f).then((b) => readLabel(b, phase.code, phase.base))}
+              onFile={(f) => void compressImage(f).finally(releasePickedPhoto).then((b) => readLabel(b, phase.code, phase.base))}
               className="flex h-12 w-12 items-center justify-center rounded-full bg-black/60 text-white"
             >
               <Images size={22} aria-hidden="true" />

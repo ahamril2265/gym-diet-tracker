@@ -1,6 +1,7 @@
 import { LocalNotifications } from '@capacitor/local-notifications'
 import { router } from '../app/router'
 import { isPlannedReminderId, type NotifySupport, type PlannedReminder } from '../lib/reminders'
+import { safeRoute } from './routes'
 
 /*
  * Android app: reminders are handed to Android's own alarm scheduler, so they fire on time with the app
@@ -95,7 +96,7 @@ export function listenForReminderTaps() {
   if (listening) return
   listening = true
   void LocalNotifications.addListener('localNotificationActionPerformed', (a) => {
-    const url = (a.notification.extra as { url?: string } | undefined)?.url
-    if (url?.startsWith('/')) void router.navigate(url)
+    const url = safeRoute((a.notification.extra as { url?: unknown } | undefined)?.url)
+    if (url) void router.navigate(url)
   })
 }

@@ -1,10 +1,38 @@
 import react from '@vitejs/plugin-react'
 import basicSsl from '@vitejs/plugin-basic-ssl'
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import { readFileSync } from 'node:fs'
 
 const THEME = '#0F0B09'
+
+/*
+ * Content-Security-Policy as a <meta> tag in production builds, so it also protects the Android app (the
+ * host's response headers in netlify.toml / vercel.json only apply on the web, where both are enforced and
+ * the stricter header wins). 'unsafe-inline' scripts are allowed here only because very old Android WebViews
+ * inject Capacitor's bridge as an inline script; the web header still forbids them. Not added in dev, where
+ * Vite's React refresh needs inline scripts.
+ */
+const META_CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' blob: data: https://images.openfoodfacts.org",
+  "connect-src 'self' https://generativelanguage.googleapis.com https://world.openfoodfacts.org",
+  "font-src 'self' data:",
+  "worker-src 'self'",
+  "manifest-src 'self'",
+  "media-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'none'",
+].join('; ')
+
+const cspMeta: Plugin = {
+  name: 'csp-meta',
+  apply: 'build',
+  transformIndexHtml: () => [{ tag: 'meta', attrs: { 'http-equiv': 'Content-Security-Policy', content: META_CSP }, injectTo: 'head-prepend' }],
+}
 const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8')) as { version: string }
 
 // https://vite.dev/config/
@@ -17,6 +45,7 @@ export default defineConfig(({ mode, command }) => {
     define: { __APP_VERSION__: JSON.stringify(version) },
     plugins: [
       react(),
+      cspMeta,
       // Self-signed cert so the camera works when testing on a phone over Wi-Fi (camera needs HTTPS).
       // `--mode http` skips it for plain http://localhost (already a secure context on the computer itself).
       mode !== 'http' && basicSsl({ name: 'gym-diet-tracker' }),

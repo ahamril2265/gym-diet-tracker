@@ -1,6 +1,7 @@
 import { App } from '@capacitor/app'
 import { router } from '../app/router'
 import { listenForReminderTaps } from './reminders'
+import { safeRoute } from './routes'
 import { startWorkoutClock } from './workoutClock'
 import { WorkoutClock } from './workoutClockPlugin'
 
@@ -10,10 +11,12 @@ export function startNativeApp() {
   listenForReminderTaps()
 
   // A tapped workout notification opens the workout screen (cold start, or app already running).
-  void WorkoutClock.consumeRoute().then(({ route }) => {
-    if (route) void router.navigate(route)
-  })
-  void WorkoutClock.addListener('openRoute', ({ route }) => void router.navigate(route))
+  const open = (route: unknown) => {
+    const safe = safeRoute(route)
+    if (safe) void router.navigate(safe)
+  }
+  void WorkoutClock.consumeRoute().then(({ route }) => open(route))
+  void WorkoutClock.addListener('openRoute', ({ route }) => open(route))
 
   // Hardware back: close an open sheet first, then go back, and at the root just leave the app running
   // in the background (it never quits mid-workout).

@@ -9,6 +9,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         // App-local plugins must be registered before the bridge starts.
         registerPlugin(WorkoutClockPlugin.class);
+        registerPlugin(CameraTempPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }
