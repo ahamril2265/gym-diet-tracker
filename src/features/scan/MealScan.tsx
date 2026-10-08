@@ -16,6 +16,7 @@ import { haptic } from '../../lib/feedback'
 import { captureVideoFrame, compressImage, releasePickedPhoto } from '../../lib/image'
 import { CameraView, PHOTO_AREA, PhotoPicker, ScanPanel, ScanTopBar, Shutter, type ScanMode } from './ScanChrome'
 import { useAiConsent } from './useAiConsent'
+import { ReportAiResult } from './ReportAiResult'
 
 type Phase =
   | { kind: 'camera' }
@@ -307,10 +308,16 @@ function Results({
         <h2 id="found-h" className="h-display text-[28px]">
           Found {items.length} {items.length === 1 ? 'item' : 'items'}
         </h2>
-        <p className="-mt-2 flex items-center gap-1.5 text-[12px] font-bold text-muted">
-          <Sparkles size={14} className="shrink-0 text-accent" aria-hidden="true" />
-          AI estimate by Google Gemini — check before adding
-        </p>
+        <div className="-mt-2 flex flex-wrap items-center justify-between gap-x-3">
+          <p className="flex items-center gap-1.5 text-[12px] font-bold text-muted">
+            <Sparkles size={14} className="shrink-0 text-accent" aria-hidden="true" />
+            AI estimate by Google Gemini — check before adding
+          </p>
+          <ReportAiResult
+            what="meal photo result"
+            details={items.map((it) => `${it.name}: ${it.quantity} ${it.portionLabel}, ${it.grams} g, ${it.kcal} kcal`).join('\n') || 'No food recognised'}
+          />
+        </div>
 
         {items.length === 0 ? (
           <p className="text-[15px] text-muted">No food was recognised in this photo. Retake it closer, in good light, or search instead.</p>

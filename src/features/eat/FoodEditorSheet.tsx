@@ -1,5 +1,5 @@
 import { Plus, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { BottomSheet } from '../../components/BottomSheet'
 import { Button, IconButton } from '../../components/Button'
 import { Field } from '../../components/Field'
@@ -45,13 +45,15 @@ export interface FoodEditorSheetProps {
   initial?: FoodPrefill
   /** Shown above the form, e.g. "Read by AI — check the numbers". */
   note?: string
+  /** Shown under the note, e.g. a "Report this result" link for AI-read values. */
+  noteAction?: ReactNode
   title?: string
   onClose: () => void
   onSaved: (id: string) => void
 }
 
 /** Create a food or edit any food (including built-in ones). Values are per 100 g, like Indian labels. */
-export function FoodEditorSheet({ open, food, initialName = '', initial, note, title, onClose, onSaved }: FoodEditorSheetProps) {
+export function FoodEditorSheet({ open, food, initialName = '', initial, note, noteAction, title, onClose, onSaved }: FoodEditorSheetProps) {
   const [draft, setDraft] = useState<Draft>(() => toDraft(food, initialName, initial))
   const [error, setError] = useState<string | null>(null)
 
@@ -120,6 +122,7 @@ export function FoodEditorSheet({ open, food, initialName = '', initial, note, t
         }}
       >
         {note && <p className="rounded-btn-sm border border-flame/40 bg-flame/10 px-3 py-2 text-[13px] font-semibold text-flame">{note}</p>}
+        {note && noteAction && <div className="-mt-2 flex justify-end">{noteAction}</div>}
         <Field label="Name">
           {(fp) => <input {...fp} className="input" maxLength={60} value={draft.name} onChange={(e) => set({ name: e.target.value })} />}
         </Field>

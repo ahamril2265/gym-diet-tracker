@@ -22,6 +22,7 @@ import { startScanner } from '../../lib/scanner'
 import { FoodEditorSheet, type FoodPrefill } from '../eat/FoodEditorSheet'
 import type { ScanProps } from './MealScan'
 import { CameraView, PhotoPicker, ScanFrame, ScanPanel, ScanTopBar, Shutter } from './ScanChrome'
+import { ReportAiResult } from './ReportAiResult'
 import { useAiConsent } from './useAiConsent'
 import { CC_BY_SA_URL, ODBL_URL, OFF_URL } from '../../lib/appInfo'
 
@@ -312,6 +313,14 @@ export function BarcodeScan({ meal, date, apiKey, aiConsented, onClose, onSwitch
         food={phase.kind === 'review' || phase.kind === 'manual' ? phase.existing : null}
         initial={phase.kind === 'review' ? phase.prefill : phase.kind === 'manual' ? phase.base : undefined}
         note={phase.kind === 'review' ? phase.note : undefined}
+        noteAction={
+          phase.kind === 'review' ? (
+            <ReportAiResult
+              what="nutrition label result"
+              details={`${phase.prefill.name ?? ''}\nPer 100 g:${phase.prefill.per100g ? `${phase.prefill.per100g.kcal} kcal, P ${phase.prefill.per100g.protein} g, C ${phase.prefill.per100g.carbs} g, F ${phase.prefill.per100g.fat} g` : 'none'}`}
+            />
+          ) : undefined
+        }
         title={phase.kind === 'review' ? 'Check label values' : 'Product details'}
         onClose={() => {
           // Cancelling the editor goes back to the "not found" choices for this barcode.

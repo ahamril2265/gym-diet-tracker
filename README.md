@@ -111,7 +111,7 @@ single scheduled wake-up. Android's cloud backup is turned off for the app (heal
 2. `npm run android:sync`, then in `android/`:
    `./gradlew bundleRelease` → `app/build/outputs/bundle/release/app-release.aab` (upload this to Play).
    `./gradlew assembleRelease` gives a signed APK for installing on your own phone.
-   Add `-Pgdt.r8=true` to shrink the app with R8 (about half the size; tested).
+   Release builds are shrunk with R8 (about half the size; tested). `-Pgdt.r8=false` turns it off.
 3. Signing uses the **upload key** in `%USERPROFILE%\.gym-diet-signing\` via the git-ignored
    `android/keystore.properties`. **Back up that folder** (it also has a README); never commit it. Enrol in
    *Play App Signing* when you create the app, so Google holds the real app-signing key and a lost upload

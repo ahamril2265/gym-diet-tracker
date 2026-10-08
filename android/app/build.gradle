@@ -63,8 +63,9 @@ android {
         release {
             buildConfigField 'boolean', 'FORCE_WEBVIEW_DEBUG', 'false'
             if (keystorePropsFile.exists()) signingConfig signingConfigs.release
-            // Code shrinking (R8): off by default; try it with `./gradlew bundleRelease -Pgdt.r8=true`.
-            def useR8 = (findProperty('gdt.r8') ?: 'false').toString().toBoolean()
+            // Code shrinking (R8): on (halves the download; tested with the r8test build type). To compare or
+            // rule it out when debugging a release-only problem: `./gradlew bundleRelease -Pgdt.r8=false`.
+            def useR8 = (findProperty('gdt.r8') ?: 'true').toString().toBoolean()
             minifyEnabled useR8
             shrinkResources useR8
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'

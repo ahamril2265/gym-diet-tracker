@@ -73,6 +73,10 @@ export function PrivacyNotice() {
           policy. We don’t use them to identify or profile anyone.
         </li>
         <li>
+          <strong>Reporting an AI result</strong> opens your email app with the result text addressed to us. Nothing
+          is sent unless you send that email, and the photo is never attached.
+        </li>
+        <li>
           <strong>Backups and spreadsheets you export</strong> go only where you choose to save or share them. Backups
           never include your API key.
         </li>
