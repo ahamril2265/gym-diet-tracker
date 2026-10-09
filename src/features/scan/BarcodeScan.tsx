@@ -37,12 +37,15 @@ type Phase =
   | { kind: 'review'; code: string; prefill: FoodPrefill; note: string; existing: Food | null }
   | { kind: 'manual'; code: string; base: FoodPrefill; existing: Food | null }
 
+const BARCODE_CAMERA = { zoom: 2 }
+
 export function BarcodeScan({ meal, date, apiKey, aiConsented, onClose, onSwitch, onDone }: ScanProps) {
   const consent = useAiConsent(aiConsented)
   const [phase, setPhase] = useState<Phase>({ kind: 'scanning' })
   const [typing, setTyping] = useState(false)
   const cameraOn = phase.kind === 'scanning' || phase.kind === 'label'
-  const camera = useCamera(cameraOn)
+  // Start at 2x so the phone can stay ~15 cm back, outside its minimum focus distance, and still fill the frame.
+  const camera = useCamera(cameraOn, BARCODE_CAMERA)
   const online = useOnline()
   const abort = useRef<AbortController | null>(null)
 
@@ -148,7 +151,7 @@ export function BarcodeScan({ meal, date, apiKey, aiConsented, onClose, onSwitch
 
   return (
     <div className="fixed inset-0 z-40 mx-auto max-w-app overflow-hidden bg-black text-fg">
-      <CameraView videoRef={camera.videoRef} status={camera.status} error={camera.error} hidden={!cameraOn}>
+      <CameraView videoRef={camera.videoRef} status={camera.status} error={camera.error} hidden={!cameraOn} controls={camera}>
         {phase.kind === 'scanning' ? (
           <Button onClick={() => setTyping(true)} icon={<Keyboard size={18} aria-hidden="true" />}>
             Type the barcode

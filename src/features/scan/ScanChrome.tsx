@@ -1,5 +1,5 @@
 import { Flashlight, FlashlightOff, X } from 'lucide-react'
-import type { ReactNode, RefObject } from 'react'
+import { useRef, useState, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import { cx } from '../../components/cx'
 import { Segmented } from '../../components/Segmented'
 import { CAMERA_ERROR_TEXT, type CameraError } from '../../hooks/useCamera'
@@ -57,19 +57,57 @@ export function ScanTopBar({
 }
 
 /** Full-bleed live camera, or an explanation when the camera can't start. */
+/** Where a tap on an `object-cover` video lands in the video image itself (0–1 on each axis). */
+function tapToVideoPoint(video: HTMLVideoElement, clientX: number, clientY: number) {
+  const r = video.getBoundingClientRect()
+  const vw = video.videoWidth || r.width
+  const vh = video.videoHeight || r.height
+  const scale = Math.max(r.width / vw, r.height / vh)
+  const offX = (r.width - vw * scale) / 2
+  const offY = (r.height - vh * scale) / 2
+  return { x: (clientX - r.left - offX) / (vw * scale), y: (clientY - r.top - offY) / (vh * scale) }
+}
+
+export interface CameraControls {
+  focusAt: (x: number, y: number) => void
+  zoomRange: { min: number; max: number } | null
+  zoom: number
+  setZoom: (z: number) => void
+}
+
 export function CameraView({
   videoRef,
   status,
   error,
   hidden,
+  controls,
   children,
 }: {
   videoRef: RefObject<HTMLVideoElement>
   status: string
   error: CameraError | null
   hidden?: boolean
+  /** Tap-to-focus and zoom, where the camera supports them. */
+  controls?: CameraControls
   children?: ReactNode
 }) {
+  const [ring, setRing] = useState<{ x: number; y: number; key: number } | null>(null)
+  const ringTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const live = !hidden && status === 'ready'
+
+  const onTap = (e: PointerEvent<HTMLDivElement>) => {
+    const video = videoRef.current
+    if (!controls || !video) return
+    const p = tapToVideoPoint(video, e.clientX, e.clientY)
+    controls.focusAt(p.x, p.y)
+    const box = e.currentTarget.getBoundingClientRect()
+    setRing({ x: e.clientX - box.left, y: e.clientY - box.top, key: Date.now() })
+    clearTimeout(ringTimer.current)
+    ringTimer.current = setTimeout(() => setRing(null), 800)
+  }
+
+  const zoomStops = controls?.zoomRange ? [1, 2].filter((z) => z >= controls.zoomRange!.min && z <= controls.zoomRange!.max) : []
+
   return (
     <>
       <video
@@ -80,6 +118,41 @@ export function CameraView({
         aria-hidden="true"
         className={cx('absolute inset-0 h-full w-full object-cover', (hidden || status !== 'ready') && 'invisible')}
       />
+      {live && controls && (
+        // Tap anywhere on the picture to focus there (sits under the scan frame and buttons).
+        <div className="absolute inset-0" onPointerUp={onTap} aria-hidden="true">
+          {ring && (
+            <span
+              key={ring.key}
+              className="focus-ring pointer-events-none absolute h-16 w-16 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-accent"
+              style={{ left: ring.x, top: ring.y }}
+            />
+          )}
+        </div>
+      )}
+      {live && zoomStops.length > 1 && (
+        <div
+          role="group"
+          aria-label="Zoom"
+          className="absolute right-4 top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top))+124px)] z-10 flex flex-col gap-1 rounded-full bg-black/60 p-1"
+        >
+          {zoomStops.map((z) => (
+            <button
+              key={z}
+              type="button"
+              aria-pressed={Math.abs(controls!.zoom - z) < 0.05}
+              aria-label={`Zoom ${z}x`}
+              onClick={() => controls!.setZoom(z)}
+              className={cx(
+                'num flex h-11 w-11 items-center justify-center rounded-full text-[13px] font-extrabold',
+                Math.abs(controls!.zoom - z) < 0.05 ? 'bg-accent text-on-accent' : 'text-white',
+              )}
+            >
+              {z}×
+            </button>
+          ))}
+        </div>
+      )}
       {status === 'starting' && (
         <p className="absolute inset-x-0 top-1/2 -translate-y-1/2 text-center text-[14px] font-semibold text-white/80">Starting camera…</p>
       )}

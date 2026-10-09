@@ -99,7 +99,7 @@ export function MealScan({ meal: initialMeal, date, apiKey, aiConsented, onClose
   return (
     <div className="fixed inset-0 z-40 mx-auto max-w-app overflow-hidden bg-black text-fg">
       {phase.kind === 'camera' ? (
-        <CameraView videoRef={camera.videoRef} status={camera.status} error={camera.error}>
+        <CameraView videoRef={camera.videoRef} status={camera.status} error={camera.error} controls={camera}>
           {!blocked && (
             <PhotoPicker onFile={(f) => void pick(f)} className="inline-flex h-12 items-center gap-2 rounded-btn bg-accent px-5 font-bold text-on-accent">
               <Images size={18} aria-hidden="true" /> Pick a photo

@@ -122,3 +122,23 @@
     display: none;
   }
 }
+
+/* Tap-to-focus ring on the camera view (transform/opacity only, so it stays on the GPU). */
+.focus-ring {
+  animation: focus-ring 700ms ease-out forwards;
+}
+
+@keyframes focus-ring {
+  0% {
+    transform: translate(-50%, -50%) scale(1.4);
+    opacity: 0;
+  }
+  30% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0;
+  }
+}
