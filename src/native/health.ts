@@ -99,5 +99,35 @@ export async function todayPreview(): Promise<TodayPreview> {
     Health.readSamples({ dataType: 'heartRate', startDate: new Date(Date.now() - 24 * 3600_000).toISOString(), endDate: new Date().toISOString(), limit: 2000 }).catch(() => ({ samples: [] })),
   ])
   const s = newest(hr.samples)
-  return { steps, activeKcal, lastHeartRate: s ? { bpm: Math.round(s.value), at: new Date(s.endDate), source: s.sourceName } : null }
+  return { steps, activeKcal, lastHeartRate: s ? { bpm: Math.round(s.value), at: new Date(s.endDate), source: s.sourceId ?? s.sourceName } : null }
+}
+
+export interface TypeCheck {
+  dataType: HealthDataType
+  /** Readings in the last 7 days (heart rate counts each beat-per-minute reading). */
+  count: number
+  newest?: Date
+  /** App package ids that wrote them. */
+  sources: string[]
+  error?: string
+}
+
+/**
+ * What each data type holds over the last 7 days and which apps wrote it, to see what the watch's app actually
+ * shares with Health Connect. Only runs when asked (it reads a week of records).
+ */
+export async function checkSources(): Promise<TypeCheck[]> {
+  const startDate = new Date(Date.now() - 7 * 24 * 3600_000).toISOString()
+  const endDate = new Date().toISOString()
+  const out: TypeCheck[] = []
+  for (const dataType of WATCH_TYPES) {
+    try {
+      const { samples } = await Health.readSamples({ dataType, startDate, endDate, limit: 5000 })
+      const n = newest(samples)
+      out.push({ dataType, count: samples.length, newest: n && new Date(n.endDate), sources: [...new Set(samples.map((x) => x.sourceId ?? x.sourceName ?? 'unknown'))] })
+    } catch (e) {
+      out.push({ dataType, count: 0, sources: [], error: (e as Error).message })
+    }
+  }
+  return out
 }

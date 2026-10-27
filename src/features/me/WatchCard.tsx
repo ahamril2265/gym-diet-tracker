@@ -3,11 +3,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { Button } from '../../components/Button'
 import { Chip } from '../../components/Chip'
 import { updateSettings } from '../../db/actions'
-import type { TodayPreview, WatchStatus } from '../../native/health'
+import type { TodayPreview, TypeCheck, WatchStatus } from '../../native/health'
 
 const loadHealth = () => import('../../native/health')
 
 const time = (d: Date) => d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
+const when = (d: Date) => d.toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
 
 /**
  * Android app: link Health Connect so data from your watch's app (e.g. K-WATCH) can be used. Read-only, on the
@@ -18,6 +19,7 @@ export function WatchCard({ linked }: { linked: boolean }) {
   const [preview, setPreview] = useState<TodayPreview | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [checks, setChecks] = useState<TypeCheck[] | 'busy' | null>(null)
 
   const refresh = useCallback(async () => {
     const h = await loadHealth()
@@ -112,6 +114,43 @@ export function WatchCard({ linked }: { linked: boolean }) {
               <p className="mt-1 text-muted">Reading…</p>
             )}
             <p className="mt-2 text-[12px] text-faint">If something says “no data”, open K-WATCH and sync your watch first.</p>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <Button
+              size="sm"
+              variant="surface"
+              className="self-start"
+              disabled={checks === 'busy'}
+              onClick={() => {
+                setChecks('busy')
+                void loadHealth()
+                  .then((h) => h.checkSources())
+                  .then(setChecks)
+              }}
+            >
+              {checks === 'busy' ? 'Checking…' : 'Check what your watch shares'}
+            </Button>
+            {Array.isArray(checks) && (
+              <ul className="flex flex-col gap-1.5 text-[13px]" aria-label="Health Connect data in the last 7 days">
+                <li className="text-[12px] font-extrabold uppercase tracking-[0.08em] text-muted">In Health Connect, last 7 days</li>
+                {checks.map((c) => (
+                  <li key={c.dataType}>
+                    <strong>{WATCH_LABELS[c.dataType] ?? c.dataType}:</strong>{' '}
+                    {c.error ? (
+                      <span className="text-danger">couldn’t read ({c.error})</span>
+                    ) : c.count === 0 ? (
+                      <span className="text-muted">nothing</span>
+                    ) : (
+                      <span className="text-muted">
+                        <span className="num">{c.count.toLocaleString('en-IN')}</span> {c.count === 1 ? 'entry' : 'entries'}
+                        {c.newest && <>, newest {when(c.newest)}</>} · {c.sources.map(sourceLabel).join(', ')}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           <div className="flex flex-wrap gap-2">
