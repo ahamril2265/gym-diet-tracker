@@ -8,6 +8,7 @@ import { ScreenSkeleton } from '../../components/Skeleton'
 import { setGoalMode, updateSettings } from '../../db/actions'
 import { useActiveSplit, useProfile, useSettings, useTargets } from '../../hooks/useAppData'
 import { HealthNote } from '../legal/HealthNote'
+import { isNativeApp } from '../../native/platform'
 import { AiKeyCard } from './AiKeyCard'
 import { DataCard } from './DataCard'
 import { RemindersCard } from './RemindersCard'
@@ -15,6 +16,7 @@ import { GoalModePicker } from './GoalModePicker'
 import { ProfileCard } from './ProfileCard'
 import { SplitWeek } from './SplitWeek'
 import { TargetsCard } from './TargetsCard'
+import { WatchCard } from './WatchCard'
 
 export default function MeScreen() {
   const profile = useProfile()
@@ -112,6 +114,8 @@ export default function MeScreen() {
       </section>
 
       <AiKeyCard apiKey={settings.geminiApiKey} consentAt={settings.aiConsentAt} />
+
+      {isNativeApp() && <WatchCard linked={settings.watchLinked} />}
 
       <RemindersCard settings={settings} />
 

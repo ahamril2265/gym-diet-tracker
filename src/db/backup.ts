@@ -64,8 +64,9 @@ export async function createBackup(db: AppDB, { includePhotos }: { includePhotos
     if (name === 'photos') continue
     tables[name] = await db.table(name).toArray()
   }
-  // Never export the API key, or the AI-sharing consent that goes with it (it belongs to this device).
-  tables.settings = (tables.settings as Settings[]).map((s) => ({ ...s, geminiApiKey: null, aiConsentAt: null }))
+  // Never export the API key, the AI-sharing consent that goes with it, or the Health Connect link: all belong
+  // to this device.
+  tables.settings = (tables.settings as Settings[]).map((s) => ({ ...s, geminiApiKey: null, aiConsentAt: null, watchLinked: false }))
   if (includePhotos) {
     const photos = await db.photos.toArray()
     // Thumbnails are left out (they're rebuilt on the next view) to keep the file small.
@@ -111,7 +112,7 @@ export function parseBackup(text: string): ParseResult {
  */
 export async function restoreBackup(db: AppDB, backup: Backup, mode: 'replace' | 'merge'): Promise<void> {
   const local = await db.settings.get('app')
-  const keep = { geminiApiKey: local?.geminiApiKey ?? null, aiConsentAt: local?.aiConsentAt ?? null }
+  const keep = { geminiApiKey: local?.geminiApiKey ?? null, aiConsentAt: local?.aiConsentAt ?? null, watchLinked: local?.watchLinked ?? false }
   await db.transaction('rw', db.tables, async () => {
     if (mode === 'replace') for (const t of db.tables) await t.clear()
     for (const name of TABLES) {

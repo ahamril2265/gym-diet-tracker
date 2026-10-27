@@ -90,6 +90,15 @@ export function PrivacyNotice() {
         and never share it with employers, insurers or data brokers.
       </p>
 
+      <H>Watch data (Android app, Health Connect)</H>
+      <p>
+        If you link Health Connect in <strong>Me → Watch &amp; health data</strong>, the app <strong>reads</strong> (never
+        writes) your steps, active and total calories burned, heart rate, resting heart rate and sleep, as recorded by your
+        watch or other apps. It uses them only on your phone: heart rate on your workouts, steps and calories on Today, an
+        optional calorie-target adjustment, and sleep and activity trends. This data is never uploaded, shared or used for
+        ads. Unlink any time in Me, or remove the app’s access in Android Settings → Health Connect.
+      </p>
+
       <H>Your choices and rights</H>
       <ul className="flex flex-col gap-2">
         <li>

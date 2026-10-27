@@ -13,6 +13,7 @@ export const DEFAULT_SETTINGS: Settings = {
   geminiApiKey: null,
   aiConsentAt: null,
   adultConfirmedAt: null,
+  watchLinked: false,
   reminders: {
     workout: { enabled: false, time: '18:00' },
     weighIn: { enabled: false, time: '07:30' },

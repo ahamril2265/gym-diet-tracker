@@ -54,6 +54,8 @@ export interface Settings {
   aiConsentAt: number | null
   /** When the user confirmed they're 18 or older (required by Google's Gemini terms). */
   adultConfirmedAt: number | null
+  /** Android app: the user linked Health Connect (watch data). Permissions themselves live in Android. */
+  watchLinked: boolean
   reminders: {
     workout: ReminderSetting
     weighIn: ReminderSetting

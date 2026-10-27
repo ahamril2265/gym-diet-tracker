@@ -52,7 +52,7 @@ describe('JSON backup', () => {
   it('never includes the Gemini key or the AI-sharing consent', async () => {
     const b = await createBackup(db, { includePhotos: false })
     expect(JSON.stringify(b)).not.toContain('AIza-secret')
-    expect(b.tables.settings?.[0]).toMatchObject({ geminiApiKey: null, aiConsentAt: null })
+    expect(b.tables.settings?.[0]).toMatchObject({ geminiApiKey: null, aiConsentAt: null, watchLinked: false })
     expect(b.tables.photos).toBeUndefined()
   })
 
