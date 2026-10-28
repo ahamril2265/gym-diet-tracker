@@ -41,7 +41,7 @@ export function ProfileCard({ profile, units }: { profile: Profile; units: Units
   return (
     <section className="card p-5" aria-labelledby="profile-h">
       <h2 id="profile-h" className="h-display mb-4 text-[24px]">
-        Profile
+        Your details
       </h2>
       <form
         onSubmit={(e) => {

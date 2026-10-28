@@ -10,8 +10,7 @@ import { db } from '../../db/db'
 import { wipeAllData } from '../../db/wipe'
 import { toISODate } from '../../lib/date'
 import { canShareFile, downloadBlob, formatBytes } from '../../lib/download'
-
-const LAST_BACKUP_KEY = 'gdt.lastBackup'
+import { backupStale, LAST_BACKUP_KEY, readLastBackup } from './lastBackup'
 
 const CSVS: { kind: CsvKind; label: string }[] = [
   { kind: 'workouts', label: 'Workout sets' },
@@ -30,14 +29,6 @@ const TABLE_LABEL: Partial<Record<TableName, string>> = {
   photos: 'Photos',
   splitDays: 'Routines',
   exercises: 'Exercises',
-}
-
-function readLastBackup(): string | null {
-  try {
-    return localStorage.getItem(LAST_BACKUP_KEY)
-  } catch {
-    return null
-  }
 }
 
 /** Export (JSON backup + CSVs), import from a backup, and storage status. */
@@ -96,7 +87,7 @@ export function DataCard() {
 
   const shareProbe = typeof File !== 'undefined' ? new File(['{}'], 'x.json', { type: 'application/json' }) : null
   const canShare = shareProbe ? canShareFile(shareProbe) : false
-  const stale = !lastBackup || lastBackup < new Date(Date.now() - 14 * 86_400_000).toISOString().slice(0, 10)
+  const stale = backupStale(lastBackup)
 
   return (
     <section className="card flex flex-col gap-4 p-5" aria-labelledby="data-h">

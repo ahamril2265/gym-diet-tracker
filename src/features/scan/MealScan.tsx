@@ -157,7 +157,7 @@ export function MealScan({ meal: initialMeal, date, apiKey, aiConsented, onClose
               {phase.message}
             </p>
             {phase.aiKind === 'no-key' || phase.aiKind === 'invalid-key' ? (
-              <ButtonLink to="/me#ai" block icon={<KeyRound size={18} aria-hidden="true" />}>
+              <ButtonLink to="/me/ai" block icon={<KeyRound size={18} aria-hidden="true" />}>
                 Open AI settings
               </ButtonLink>
             ) : (
@@ -200,7 +200,7 @@ function BlockedPanel({ reason }: { reason: 'no-key' | 'offline' }) {
             : 'Meal photo scanning needs internet. Barcodes you’ve scanned before and food search still work offline.'}
         </p>
         {reason === 'no-key' && (
-          <ButtonLink to="/me#ai" block icon={<KeyRound size={18} aria-hidden="true" />}>
+          <ButtonLink to="/me/ai" block icon={<KeyRound size={18} aria-hidden="true" />}>
             Add API key
           </ButtonLink>
         )}

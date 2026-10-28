@@ -270,7 +270,7 @@ export function BarcodeScan({ meal, date, apiKey, aiConsented, onClose, onSwitch
                 Snap the nutrition label
               </Button>
             ) : (
-              <ButtonLink to="/me#ai" block icon={<KeyRound size={18} aria-hidden="true" />}>
+              <ButtonLink to="/me/ai" block icon={<KeyRound size={18} aria-hidden="true" />}>
                 Add Gemini key to read labels
               </ButtonLink>
             )}

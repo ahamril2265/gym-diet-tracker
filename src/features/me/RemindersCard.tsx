@@ -60,7 +60,7 @@ export function RemindersCard({ settings }: { settings: Settings }) {
   return (
     <section className="card flex flex-col gap-4 p-5" aria-labelledby="rem-h">
       <h2 id="rem-h" className="h-display text-[24px]">
-        Reminders
+        Daily reminders
       </h2>
       <p className="flex items-start gap-2 text-[13px] font-semibold text-muted">
         {support === 'granted' ? (

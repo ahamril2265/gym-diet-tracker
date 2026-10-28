@@ -70,6 +70,13 @@ export const router = createBrowserRouter([
               { path: 'progress', lazy: screen(() => import('../features/progress/ProgressScreen')) },
               { path: 'progress/body', lazy: screen(() => import('../features/progress/BodyScreen')) },
               { path: 'me', lazy: screen(() => import('../features/me/MeScreen')) },
+              { path: 'me/profile', lazy: screen(() => import('../features/me/pages/ProfilePage')) },
+              { path: 'me/targets', lazy: screen(() => import('../features/me/pages/TargetsPage')) },
+              { path: 'me/training', lazy: screen(() => import('../features/me/pages/TrainingPage')) },
+              { path: 'me/ai', lazy: screen(() => import('../features/me/pages/AiPage')) },
+              { path: 'me/reminders', lazy: screen(() => import('../features/me/pages/RemindersPage')) },
+              { path: 'me/watch', lazy: screen(() => import('../features/me/pages/WatchPage')) },
+              { path: 'me/data', lazy: screen(() => import('../features/me/pages/DataPage')) },
             ],
           },
           {

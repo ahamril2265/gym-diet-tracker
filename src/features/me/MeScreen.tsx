@@ -1,130 +1,83 @@
-import { ChevronRight, Info, Minus, Pencil, Plus, ShieldCheck } from 'lucide-react'
+import { Bell, ChevronRight, DatabaseBackup, Dumbbell, Info, KeyRound, ShieldCheck, Target, UserRound, Watch, type LucideIcon } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
-import { Link, useLocation } from 'react-router'
-import { ButtonLink, IconButton } from '../../components/Button'
+import { Link, useLocation, useNavigate } from 'react-router'
+import { cx } from '../../components/cx'
 import { ScreenHeader } from '../../components/ScreenHeader'
-import { Segmented } from '../../components/Segmented'
 import { ScreenSkeleton } from '../../components/Skeleton'
-import { setGoalMode, updateSettings } from '../../db/actions'
+import type { LengthUnit, Settings } from '../../db/types'
 import { useActiveSplit, useProfile, useSettings, useTargets } from '../../hooks/useAppData'
+import { cmToFeetInches, formatWeight } from '../../lib/units'
 import { HealthNote } from '../legal/HealthNote'
 import { isNativeApp } from '../../native/platform'
-import { AiKeyCard } from './AiKeyCard'
-import { DataCard } from './DataCard'
-import { RemindersCard } from './RemindersCard'
-import { GoalModePicker } from './GoalModePicker'
-import { ProfileCard } from './ProfileCard'
-import { SplitWeek } from './SplitWeek'
-import { TargetsCard } from './TargetsCard'
-import { WatchCard } from './WatchCard'
+import { backupStale, readLastBackup } from './lastBackup'
+import { ACTIVITY_OPTIONS, GOAL_LABEL } from './profileDraft'
 
+/** Old in-page links (/me#ai) now have their own pages. */
+const HASH_PAGES: Record<string, string> = { '#ai': '/me/ai', '#watch': '/me/watch' }
+
+/** The Me tab: a menu of settings pages, each row summarising what's set now. */
 export default function MeScreen() {
   const profile = useProfile()
   const settings = useSettings()
   const targets = useTargets()
   const active = useActiveSplit()
   const { hash } = useLocation()
-  const ready = Boolean(profile && settings && targets && active !== undefined)
+  const navigate = useNavigate()
 
-  // Links like /me#ai (from the camera screens) jump to that section once it has rendered.
   useEffect(() => {
-    if (ready && hash) document.getElementById(hash.slice(1))?.scrollIntoView({ block: 'start' })
-  }, [ready, hash])
+    if (HASH_PAGES[hash]) void navigate(HASH_PAGES[hash], { replace: true })
+  }, [hash, navigate])
 
   if (!profile || !settings || !targets || active === undefined) return <ScreenSkeleton />
 
-  const units = { weightUnit: settings.weightUnit, lengthUnit: settings.lengthUnit }
+  const lastBackup = readLastBackup()
+  const remindersOn = Object.values(settings.reminders).filter((r) => r.enabled).length
+  const activity = ACTIVITY_OPTIONS.find((o) => o.value === profile.activity)?.label
 
   return (
     <div className="flex flex-col gap-5">
       <ScreenHeader eyebrow="Goals & settings" title={profile.name} />
 
-      <section aria-labelledby="goal-h" className="flex flex-col gap-3">
-        <h2 id="goal-h" className="h-display text-[24px]">
-          Goal mode
-        </h2>
-        <GoalModePicker value={profile.goal} onChange={(g) => void setGoalMode(g)} />
-      </section>
+      <MeMenu label="You">
+        <MeRow
+          to="/me/profile"
+          icon={UserRound}
+          title="Profile"
+          summary={[formatWeight(profile.weightKg, settings.weightUnit), formatHeight(profile.heightCm, settings.lengthUnit), activity].filter(Boolean).join(' · ')}
+        />
+        <MeRow
+          to="/me/targets"
+          icon={Target}
+          title="Targets"
+          summary={`${GOAL_LABEL[profile.goal]} · ${targets.targets.kcal.toLocaleString('en-IN')} kcal · ${targets.targets.protein} g protein`}
+        />
+        <MeRow to="/me/training" icon={Dumbbell} title="Training" summary={trainingSummary(active?.split.name, settings)} />
+      </MeMenu>
 
-      <TargetsCard key={targets.isCustom ? 'custom' : 'calc'} info={targets} />
-
-      <ProfileCard profile={profile} units={units} />
-
-      <section className="card p-5" aria-labelledby="split-h">
-        <h2 id="split-h" className="h-display text-[24px]">
-          Training split
-        </h2>
-        {active ? (
-          <>
-            <p className="mt-1 text-[14px] font-bold text-muted">{active.split.name}</p>
-            <div className="mt-3">
-              <SplitWeek
-                schedule={active.split.schedule}
-                nameOf={(id) => active.days.find((d) => d.id === id)?.name.replace('Full Body ', 'FB ') ?? '?'}
-                highlightDay={new Date().getDay()}
-              />
-            </div>
-          </>
-        ) : (
-          <p className="mt-2 text-[14px] text-muted">No split yet.</p>
+      <MeMenu label="App">
+        <MeRow
+          to="/me/ai"
+          icon={KeyRound}
+          title="AI scanning (API key)"
+          summary={settings.geminiApiKey ? 'Key saved' : 'No key: needed for photo scans'}
+        />
+        <MeRow to="/me/reminders" icon={Bell} title="Reminders" summary={remindersOn ? `${remindersOn} on` : 'All off'} />
+        {isNativeApp() && (
+          <MeRow to="/me/watch" icon={Watch} title="Watch & health data" summary={settings.watchLinked ? 'Linked to Health Connect' : 'Not linked'} />
         )}
-        <ButtonLink to="/train/split" variant="surface" size="sm" className="mt-4" icon={<Pencil size={16} aria-hidden="true" />}>
-          {active ? 'Edit split' : 'Set up split'}
-        </ButtonLink>
-      </section>
-
-      <section className="card flex flex-col gap-5 p-5" aria-labelledby="training-h">
-        <h2 id="training-h" className="h-display text-[24px]">
-          Rest timers
-        </h2>
-        <RestStepper
-          label="Compound lifts"
-          value={settings.restCompoundSec}
-          onChange={(v) => void updateSettings({ restCompoundSec: v })}
+        <MeRow
+          to="/me/data"
+          icon={DatabaseBackup}
+          title="Backup & data"
+          summary={lastBackup ? `Last backup ${lastBackup}` : 'No backup yet'}
+          warn={backupStale(lastBackup)}
         />
-        <RestStepper
-          label="Accessories"
-          value={settings.restAccessorySec}
-          onChange={(v) => void updateSettings({ restAccessorySec: v })}
-        />
-      </section>
+      </MeMenu>
 
-      <section className="card flex flex-col gap-4 p-5" aria-labelledby="units-h">
-        <h2 id="units-h" className="h-display text-[24px]">
-          Units
-        </h2>
-        <Segmented
-          legend="Weight"
-          options={[
-            { value: 'kg', label: 'kg' },
-            { value: 'lb', label: 'lb' },
-          ]}
-          value={settings.weightUnit}
-          onChange={(weightUnit) => void updateSettings({ weightUnit })}
-        />
-        <Segmented
-          legend="Length"
-          options={[
-            { value: 'cm', label: 'cm' },
-            { value: 'in', label: 'in' },
-          ]}
-          value={settings.lengthUnit}
-          onChange={(lengthUnit) => void updateSettings({ lengthUnit })}
-        />
-      </section>
-
-      <AiKeyCard apiKey={settings.geminiApiKey} consentAt={settings.aiConsentAt} />
-
-      {isNativeApp() && <WatchCard linked={settings.watchLinked} />}
-
-      <RemindersCard settings={settings} />
-
-      <DataCard />
-
-      <nav aria-label="About and privacy" className="card flex flex-col divide-y divide-divider px-2">
-        <MeLink to="/privacy" icon={<ShieldCheck size={18} aria-hidden="true" />} label="Privacy notice" />
-        <MeLink to="/about" icon={<Info size={18} aria-hidden="true" />} label="About, credits & licences" />
-      </nav>
+      <MeMenu label="About">
+        <MeRow to="/privacy" icon={ShieldCheck} title="Privacy notice" />
+        <MeRow to="/about" icon={Info} title="About, credits & licences" />
+      </MeMenu>
 
       <div className="flex flex-col gap-3 px-1">
         <p className="flex items-start gap-2 text-[13px] text-faint">
@@ -137,40 +90,40 @@ export default function MeScreen() {
   )
 }
 
-function MeLink({ to, icon, label }: { to: string; icon: ReactNode; label: string }) {
+function MeMenu({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <Link to={to} className="flex min-h-[52px] items-center gap-3 px-2 text-[15px] font-bold active:bg-surface-2">
-      <span className="text-muted">{icon}</span>
-      <span className="flex-1">{label}</span>
-      <ChevronRight size={18} className="text-faint" aria-hidden="true" />
-    </Link>
+    <nav aria-label={label} className="flex flex-col gap-2">
+      <p className="eyebrow px-1">{label}</p>
+      <ul className="card flex flex-col divide-y divide-divider px-2">{children}</ul>
+    </nav>
   )
 }
 
-function formatRest(sec: number) {
-  const m = Math.floor(sec / 60)
-  const s = sec % 60
-  return `${m}:${String(s).padStart(2, '0')}`
+function MeRow({ to, icon: Icon, title, summary, warn }: { to: string; icon: LucideIcon; title: string; summary?: string; warn?: boolean }) {
+  return (
+    <li>
+      <Link to={to} className="flex min-h-[64px] items-center gap-3 rounded-btn-sm px-2 py-2.5 active:bg-surface-2">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-btn-sm border border-border bg-surface-2 text-accent">
+          <Icon size={20} aria-hidden="true" />
+        </span>
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-[15px] font-bold">{title}</span>
+          {summary && <span className={cx('truncate text-[13px]', warn ? 'font-semibold text-flame' : 'text-muted')}>{summary}</span>}
+        </span>
+        <ChevronRight size={18} className="shrink-0 text-faint" aria-hidden="true" />
+      </Link>
+    </li>
+  )
 }
 
-function RestStepper({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
-  const step = 15
-  const min = 15
-  const max = 600
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="text-[15px] font-bold">{label}</span>
-      <div className="flex items-center gap-2">
-        <IconButton label={`Decrease ${label} rest by ${step} seconds`} disabled={value <= min} onClick={() => onChange(Math.max(min, value - step))}>
-          <Minus size={18} aria-hidden="true" />
-        </IconButton>
-        <output className="h-display num w-16 text-center text-[26px]" aria-live="polite">
-          {formatRest(value)}
-        </output>
-        <IconButton label={`Increase ${label} rest by ${step} seconds`} disabled={value >= max} onClick={() => onChange(Math.min(max, value + step))}>
-          <Plus size={18} aria-hidden="true" />
-        </IconButton>
-      </div>
-    </div>
-  )
+function formatHeight(cm: number, unit: LengthUnit): string {
+  if (unit === 'cm') return `${Math.round(cm)} cm`
+  const { feet, inches } = cmToFeetInches(cm)
+  return `${feet}′${inches}″`
+}
+
+const rest = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`
+
+function trainingSummary(splitName: string | undefined, s: Settings): string {
+  return `${splitName ?? 'No split yet'} · rest ${rest(s.restCompoundSec)} / ${rest(s.restAccessorySec)}`
 }
