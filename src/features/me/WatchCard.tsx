@@ -132,7 +132,7 @@ export function WatchCard({ linked }: { linked: boolean }) {
               {checks === 'busy' ? 'Checking…' : 'Check what your watch shares'}
             </Button>
             {Array.isArray(checks) && (
-              <ul className="flex flex-col gap-1.5 text-[13px]" aria-label="Health Connect data in the last 7 days">
+              <ul className="flex min-w-0 flex-col gap-1.5 text-[13px] [overflow-wrap:anywhere]" aria-label="Health Connect data in the last 7 days">
                 <li className="text-[12px] font-extrabold uppercase tracking-[0.08em] text-muted">In Health Connect, last 7 days</li>
                 {checks.map((c) => (
                   <li key={c.dataType}>
@@ -182,7 +182,8 @@ const SOURCES: Record<string, string> = {
   'com.fitbit.FitbitMobile': 'Fitbit',
   'com.google.android.apps.healthdata': 'Health Connect',
 }
-const sourceLabel = (id: string) => SOURCES[id] ?? id
+/** Android 14+ counts steps with the phone's own sensors and reports it as com.android.healthconnect.phone.<hash>. */
+const sourceLabel = (id: string) => SOURCES[id] ?? (id.startsWith('com.android.healthconnect.phone') ? 'this phone' : id)
 
 /** Kept here (not imported from native/health) so the web build never loads the plugin. */
 const WATCH_LABELS: Record<string, string> = {
