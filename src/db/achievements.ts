@@ -1,0 +1,41 @@
+import { resolveTargets } from '../hooks/useAppData'
+import { computeAchievements, type AchievementInput, type Badge } from '../lib/calc/achievements'
+import { toISODate } from '../lib/date'
+import type { ISODate } from './types'
+import { db, type AppDB } from './db'
+
+/** Everything the achievement rules need, read in one go. Photo and measurement dates come from the index (no blobs). */
+export async function loadAchievementInput(database: AppDB = db, today: ISODate = toISODate()): Promise<AchievementInput | null> {
+  return database.transaction('r', database.tables, async () => {
+    const [profile, settings] = await Promise.all([database.profile.get('me'), database.settings.get('app')])
+    if (!profile || !settings) return null
+
+    const workouts = (await database.workouts.toArray()).filter((w) => w.endedAt !== null)
+    const finished = new Set(workouts.map((w) => w.id))
+    const sets = (await database.sets.toArray()).filter((s) => finished.has(s.workoutId))
+    const split = settings.activeSplitId ? await database.splits.get(settings.activeSplitId) : undefined
+
+    const protein = new Map<ISODate, number>()
+    await database.foodLogs.each((l) => void protein.set(l.date, (protein.get(l.date) ?? 0) + l.macros.protein))
+
+    return {
+      today,
+      workouts: workouts.map(({ id, date, startedAt }) => ({ id, date, startedAt })),
+      sets,
+      schedule: split?.schedule ?? null,
+      foodDays: [...protein].map(([date, p]) => ({ date, protein: p })),
+      water: await database.water.toArray(),
+      bodyWeights: await database.bodyWeights.toArray(),
+      measurementDates: (await database.measurements.orderBy('date').keys()) as ISODate[],
+      photoDates: (await database.photos.orderBy('date').keys()) as ISODate[],
+      profileWeightKg: profile.weightKg,
+      proteinTarget: resolveTargets(profile, settings).targets.protein,
+      waterGoal: settings.waterGoalGlasses,
+    }
+  })
+}
+
+export async function loadAchievements(database: AppDB = db, today?: ISODate): Promise<Badge[]> {
+  const input = await loadAchievementInput(database, today)
+  return input ? computeAchievements(input) : []
+}
