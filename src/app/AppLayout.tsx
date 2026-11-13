@@ -1,6 +1,7 @@
 import { Suspense } from 'react'
 import { Outlet } from 'react-router'
 import { ScreenSkeleton } from '../components/Skeleton'
+import { AchievementWatcher } from '../features/achievements/AchievementWatcher'
 import { TabBar } from './TabBar'
 
 /** Tab screens: scrollable content above the fixed bottom tab bar. */
@@ -12,6 +13,7 @@ export function TabLayout() {
           <Outlet />
         </Suspense>
       </main>
+      <AchievementWatcher />
       <TabBar />
     </>
   )

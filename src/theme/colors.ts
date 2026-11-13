@@ -30,6 +30,10 @@ export const colors = {
   fat: '#EADCC9',
   water: '#7CC4FF',
   danger: '#FF6B8A',
+  // Achievement tiers (gold is `accent`)
+  bronze: '#D9915A',
+  silver: '#CFD5DE',
+  platinum: '#9FE3FF',
 } as const
 
 /**

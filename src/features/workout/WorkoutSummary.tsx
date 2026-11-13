@@ -8,6 +8,7 @@ import { deleteWorkout } from '../../db/workouts'
 import { summarizeSession } from '../../lib/calc/session'
 import { fromISODate } from '../../lib/date'
 import { formatDuration, formatSet, formatShortDate, formatVolume, formatWeightValue } from '../../lib/format'
+import { NewAchievements } from '../achievements/NewAchievements'
 import type { WorkoutData } from './useWorkoutData'
 
 /** Finish summary (right after finishing) and the read-only view of past workouts. */
@@ -36,6 +37,8 @@ export function WorkoutSummary({ data, unit, justFinished }: { data: WorkoutData
           <Stat label="PRs" value={String(summary.prs.length)} />
         </dl>
       </HeroCard>
+
+      {justFinished && <NewAchievements />}
 
       {summary.prs.length > 0 && (
         <section aria-labelledby="prs-h" className="card p-4">

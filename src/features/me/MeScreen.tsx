@@ -1,4 +1,4 @@
-import { Bell, ChevronRight, DatabaseBackup, Dumbbell, Info, KeyRound, ShieldCheck, Target, UserRound, Watch, type LucideIcon } from 'lucide-react'
+import { Bell, ChevronRight, DatabaseBackup, Dumbbell, Info, KeyRound, ShieldCheck, Target, Trophy, UserRound, Watch, type LucideIcon } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { cx } from '../../components/cx'
@@ -9,6 +9,7 @@ import { useActiveSplit, useProfile, useSettings, useTargets } from '../../hooks
 import { cmToFeetInches, formatWeight } from '../../lib/units'
 import { HealthNote } from '../legal/HealthNote'
 import { isNativeApp } from '../../native/platform'
+import { useAchievements } from '../achievements/useAchievements'
 import { backupStale, readLastBackup } from './lastBackup'
 import { ACTIVITY_OPTIONS, GOAL_LABEL } from './profileDraft'
 
@@ -21,6 +22,7 @@ export default function MeScreen() {
   const settings = useSettings()
   const targets = useTargets()
   const active = useActiveSplit()
+  const badges = useAchievements()
   const { hash } = useLocation()
   const navigate = useNavigate()
 
@@ -39,6 +41,12 @@ export default function MeScreen() {
       <ScreenHeader eyebrow="Goals & settings" title={profile.name} />
 
       <MeMenu label="You">
+        <MeRow
+          to="/progress/achievements"
+          icon={Trophy}
+          title="Achievements"
+          summary={badges ? `${badges.filter((b) => b.unlockedOn).length} of ${badges.length} earned` : undefined}
+        />
         <MeRow
           to="/me/profile"
           icon={UserRound}

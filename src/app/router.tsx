@@ -69,6 +69,7 @@ export const router = createBrowserRouter([
               { path: 'eat', lazy: screen(() => import('../features/eat/EatScreen')) },
               { path: 'progress', lazy: screen(() => import('../features/progress/ProgressScreen')) },
               { path: 'progress/body', lazy: screen(() => import('../features/progress/BodyScreen')) },
+              { path: 'progress/achievements', lazy: screen(() => import('../features/achievements/AchievementsScreen')) },
               { path: 'me', lazy: screen(() => import('../features/me/MeScreen')) },
               { path: 'me/profile', lazy: screen(() => import('../features/me/pages/ProfilePage')) },
               { path: 'me/targets', lazy: screen(() => import('../features/me/pages/TargetsPage')) },
