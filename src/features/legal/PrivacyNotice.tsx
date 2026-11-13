@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { APP_NAME, CONTACT_EMAIL, OFF_URL, PRIVACY_UPDATED } from '../../lib/appInfo'
 
 /*
- * The privacy notice, shown in the app (Me → Privacy, onboarding) and at /privacy, which is the public URL
+ * The privacy notice, shown in the app (Me → Privacy notice, onboarding) and at /privacy, which is the public URL
  * for app-store listings. Keep it in step with what the code actually does — see README → Privacy.
  */
 
@@ -48,7 +48,7 @@ export function PrivacyNotice() {
       <p>
         In the Android app, reminders and the workout clock are scheduled by Android on your phone; nothing extra is
         sent anywhere. Android’s automatic cloud backup is switched off for this app, so your data isn’t copied to
-        Google Drive. Use Me → Your data → Download backup to keep a copy.
+        Google Drive. Use Me → Backup &amp; data → Download backup to keep a copy.
       </p>
 
       <H>What leaves your phone</H>
@@ -77,6 +77,10 @@ export function PrivacyNotice() {
           is sent unless you send that email, and the photo is never attached.
         </li>
         <li>
+          <strong>Achievement pictures you share</strong> show the badge, the date and your name. They’re made on your
+          phone only when you tap Share, and go only to the app you pick.
+        </li>
+        <li>
           <strong>Backups and spreadsheets you export</strong> go only where you choose to save or share them. Backups
           never include your API key.
         </li>
@@ -86,7 +90,7 @@ export function PrivacyNotice() {
       <p>
         Diet, weight, measurements and body photos are health-related data. We treat them as sensitive: they stay on
         your device, and the only sharing is the photo scanning above, which needs your explicit consent. You can
-        withdraw that consent any time in <strong>Me → AI food scan</strong>. We never use your data for advertising,
+        withdraw that consent any time in <strong>Me → AI scanning</strong>. We never use your data for advertising,
         and never share it with employers, insurers or data brokers.
       </p>
 
@@ -102,17 +106,17 @@ export function PrivacyNotice() {
       <H>Your choices and rights</H>
       <ul className="flex flex-col gap-2">
         <li>
-          <strong>See and export</strong> your data: Me → Your data → Download backup or spreadsheets.
+          <strong>See and export</strong> your data: Me → Backup &amp; data → Download backup or spreadsheets.
         </li>
         <li>
           <strong>Correct</strong> anything by editing it in the app.
         </li>
         <li>
-          <strong>Delete everything</strong>: Me → Your data → Delete all my data (or uninstall the app / clear this
+          <strong>Delete everything</strong>: Me → Backup &amp; data → Delete all my data (or uninstall the app / clear this
           site’s data). Photos already sent to Google are handled under Google’s terms.
         </li>
         <li>
-          <strong>Withdraw consent</strong> for photo scanning in Me → AI food scan.
+          <strong>Withdraw consent</strong> for photo scanning in Me → AI scanning.
         </li>
       </ul>
       <p>

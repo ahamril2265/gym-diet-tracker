@@ -7,6 +7,7 @@ import { formatShortDate } from '../../lib/format'
 import { MePage } from '../me/MePage'
 import { BadgeIcon } from './BadgeIcon'
 import { badgeName, byFamily, earnedNewestFirst, GROUPS, progressFraction, progressLabel, tierName, type FamilyView } from './meta'
+import { ShareBadgeButton } from './ShareBadgeButton'
 import { useAchievements } from './useAchievements'
 
 export default function AchievementsScreen() {
@@ -50,7 +51,12 @@ export default function AchievementsScreen() {
         </section>
       ))}
 
-      <BottomSheet open={open !== null} onClose={() => setOpenFamily(null)} title={open?.title ?? ''}>
+      <BottomSheet
+        open={open !== null}
+        onClose={() => setOpenFamily(null)}
+        title={open?.title ?? ''}
+        footer={open?.top ? <ShareBadgeButton key={open.top.id} badge={open.top} block /> : undefined}
+      >
         {open && <FamilyDetail f={open} />}
       </BottomSheet>
     </MePage>

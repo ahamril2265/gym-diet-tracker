@@ -5,6 +5,7 @@ import type { Badge } from '../../lib/calc/achievements'
 import { BadgeIcon } from './BadgeIcon'
 import { badgeName } from './meta'
 import { takeNewlyUnlocked } from './seen'
+import { ShareBadgeButton } from './ShareBadgeButton'
 import { useAchievements } from './useAchievements'
 
 /** Workout summary, right after finishing: badges this session earned. Shows nothing when there are none. */
@@ -27,10 +28,11 @@ export function NewAchievements() {
         {fresh.map((b) => (
           <li key={b.id} className="flex items-center gap-3 py-2.5">
             <BadgeIcon family={b.family} tier={b.tier} size={44} />
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1">
               <p className="text-[15px] font-bold">{badgeName(b)}</p>
               <p className="text-[13px] text-muted">{b.description}</p>
             </div>
+            <ShareBadgeButton badge={b} size="sm" />
           </li>
         ))}
       </ul>
