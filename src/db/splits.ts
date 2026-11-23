@@ -17,14 +17,15 @@ export async function saveSplit(split: Split, days: SplitDay[]): Promise<void> {
   })
 }
 
-async function replaceActive(split: Split, days: SplitDay[]): Promise<string> {
+/** Makes `split` (with `days`) the active split, deleting the old one. Past workouts keep their own names. */
+export async function replaceActive(split: Split, days: SplitDay[]): Promise<string> {
   await db.transaction('rw', db.splits, db.splitDays, db.settings, async () => {
     const settings = await db.settings.get('app')
     const oldId = settings?.activeSplitId
     let mode: PlanMode | undefined
     if (oldId) {
-      // A new template or blank split keeps how you chose to plan (weekdays or rotation).
-      mode = (await db.splits.get(oldId))?.mode
+      // A new template or blank split keeps how you chose to plan (weekdays or rotation), unless it sets its own.
+      mode = split.mode ?? (await db.splits.get(oldId))?.mode
       await db.splitDays.where('splitId').equals(oldId).delete()
       await db.splits.delete(oldId)
     }

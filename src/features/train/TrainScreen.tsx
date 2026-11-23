@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BookOpen, CalendarDays, ChevronRight, Pencil, Play, Plus } from 'lucide-react'
+import { BookOpen, CalendarDays, ChevronRight, Pencil, Play, Plus, Sparkles } from 'lucide-react'
 import { Link } from 'react-router'
 import { Button, ButtonLink } from '../../components/Button'
 import { Chip } from '../../components/Chip'
@@ -16,6 +16,7 @@ import { fromISODate, WEEK_ORDER, WEEKDAY_SHORT } from '../../lib/date'
 import { formatDuration, formatShortDate, formatVolume } from '../../lib/format'
 import { ResumeCard } from '../workout/ResumeCard'
 import { useStartWorkout } from '../workout/useStartWorkout'
+import { useRotationPlan } from './useRotationPlan'
 
 interface HistoryRow {
   workout: Workout
@@ -46,11 +47,14 @@ export default function TrainScreen() {
   const settings = useSettings()
   const history = useHistory()
   const { start, starting } = useStartWorkout()
+  const rotation = useRotationPlan(split)
 
-  if (split === undefined || workout === undefined || !exercises || !settings || !history) return <ScreenSkeleton />
+  if (split === undefined || workout === undefined || !exercises || !settings || !history || rotation === undefined) return <ScreenSkeleton />
 
   const todayDow = new Date().getDay()
   const busy = starting || workout !== null
+  const highlightOf = (d: SplitDay) =>
+    rotation ? (rotation.next?.id === d.id ? 'Up next' : null) : split?.split.schedule[todayDow] === d.id ? 'Today' : null
 
   return (
     <div className="flex flex-col gap-5">
@@ -72,11 +76,16 @@ export default function TrainScreen() {
             <h2 id="split-h" className="h-display text-[26px]">
               Routines
             </h2>
-            {split && <p className="truncate text-[14px] font-bold text-muted">{split.split.name}</p>}
+            {split && (
+              <p className="truncate text-[14px] font-bold text-muted">
+                {split.split.name}
+                {rotation ? ' · in rotation' : ''}
+              </p>
+            )}
           </div>
           {split && (
             <ButtonLink to="/train/split" variant="ghost" size="sm" icon={<CalendarDays size={16} aria-hidden="true" />}>
-              Edit week
+              Edit plan
             </ButtonLink>
           )}
         </div>
@@ -88,8 +97,8 @@ export default function TrainScreen() {
               day={d}
               exercises={exercises}
               settings={settings}
-              weekdays={WEEK_ORDER.filter((dow) => split.split.schedule[dow] === d.id)}
-              isToday={split.split.schedule[todayDow] === d.id}
+              weekdays={rotation ? [] : WEEK_ORDER.filter((dow) => split.split.schedule[dow] === d.id)}
+              highlight={highlightOf(d)}
               disabled={busy}
               onStart={() => void start(d.id)}
             />
@@ -105,6 +114,10 @@ export default function TrainScreen() {
 
         <ButtonLink to="/train/routine/new" block icon={<Plus size={18} aria-hidden="true" />}>
           Create routine
+        </ButtonLink>
+
+        <ButtonLink to="/train/import" variant="surface" block icon={<Sparkles size={18} aria-hidden="true" />}>
+          Import routine (design with AI)
         </ButtonLink>
 
         <Button
@@ -156,7 +169,7 @@ function DayCard({
   exercises,
   settings,
   weekdays,
-  isToday,
+  highlight,
   disabled,
   onStart,
 }: {
@@ -164,7 +177,8 @@ function DayCard({
   exercises: Map<string, Exercise>
   settings: Settings
   weekdays: number[]
-  isToday: boolean
+  /** "Today" (weekday plan) or "Up next" (rotation), or `null`. */
+  highlight: string | null
   disabled: boolean
   onStart: () => void
 }) {
@@ -178,13 +192,13 @@ function DayCard({
     { compoundSec: settings.restCompoundSec, accessorySec: settings.restAccessorySec },
   )
   return (
-    <article className={cx('card flex items-center gap-4 p-4', isToday && 'border-accent')} aria-label={`${day.name} day`}>
+    <article className={cx('card flex items-center gap-4 p-4', highlight && 'border-accent')} aria-label={`${day.name} day`}>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <h3 className="h-display truncate text-[26px]">{day.name}</h3>
-          {isToday && (
-            <Chip tone="solid" className="h-6 px-2 text-[10px]">
-              Today
+          {highlight && (
+            <Chip tone="solid" className="h-6 shrink-0 px-2 text-[10px]">
+              {highlight}
             </Chip>
           )}
         </div>
@@ -204,7 +218,7 @@ function DayCard({
         </Link>
         <Button
           size="sm"
-          variant={isToday ? 'accent' : 'surface'}
+          variant={highlight ? 'accent' : 'surface'}
           disabled={disabled}
           onClick={onStart}
           icon={<Play size={14} fill="currentColor" aria-hidden="true" />}

@@ -1,15 +1,18 @@
-import { Minus, Pencil, Plus } from 'lucide-react'
+import { ChevronRight, Minus, Pencil, Plus } from 'lucide-react'
 import { ButtonLink, IconButton } from '../../../components/Button'
+import { Chip } from '../../../components/Chip'
 import { ScreenSkeleton } from '../../../components/Skeleton'
 import { updateSettings } from '../../../db/actions'
 import { useActiveSplit, useSettings } from '../../../hooks/useAppData'
+import { useRotationPlan } from '../../train/useRotationPlan'
 import { MePage } from '../MePage'
 import { SplitWeek } from '../SplitWeek'
 
 export default function TrainingPage() {
   const settings = useSettings()
   const active = useActiveSplit()
-  if (!settings || active === undefined) return <ScreenSkeleton />
+  const rotation = useRotationPlan(active)
+  if (!settings || active === undefined || rotation === undefined) return <ScreenSkeleton />
 
   return (
     <MePage title="Training">
@@ -17,7 +20,23 @@ export default function TrainingPage() {
         <h2 id="split-h" className="h-display text-[24px]">
           Training split
         </h2>
-        {active ? (
+        {active && rotation ? (
+          <>
+            <p className="mt-1 text-[14px] font-bold text-muted">{active.split.name} · in rotation</p>
+            <ol className="mt-3 flex flex-wrap items-center gap-1.5" aria-label="Rotation order">
+              {active.days.map((d, i) => (
+                <li key={d.id} className="flex items-center gap-1.5">
+                  {i > 0 && <ChevronRight size={14} className="text-faint" aria-hidden="true" />}
+                  <Chip tone={rotation.next?.id === d.id ? 'solid' : undefined} className="h-8 px-3 text-[12px]">
+                    {d.name}
+                    {rotation.next?.id === d.id && <span className="sr-only"> (up next)</span>}
+                  </Chip>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-2 text-[13px] text-muted">Then back to the start. {rotation.next ? `${rotation.next.name} is up next.` : ''}</p>
+          </>
+        ) : active ? (
           <>
             <p className="mt-1 text-[14px] font-bold text-muted">{active.split.name}</p>
             <div className="mt-3">
@@ -32,7 +51,7 @@ export default function TrainingPage() {
           <p className="mt-2 text-[14px] text-muted">No split yet.</p>
         )}
         <ButtonLink to="/train/split" variant="surface" size="sm" className="mt-4" icon={<Pencil size={16} aria-hidden="true" />}>
-          {active ? 'Edit split' : 'Set up split'}
+          {active ? 'Edit plan' : 'Set up plan'}
         </ButtonLink>
       </section>
 

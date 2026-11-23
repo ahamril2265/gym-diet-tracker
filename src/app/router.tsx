@@ -64,6 +64,7 @@ export const router = createBrowserRouter([
               { path: 'train', lazy: screen(() => import('../features/train/TrainScreen')) },
               { path: 'train/exercises', lazy: screen(() => import('../features/exercises/ExerciseLibraryScreen')) },
               { path: 'train/split', lazy: screen(() => import('../features/train/SplitEditorScreen')) },
+              { path: 'train/import', lazy: screen(() => import('../features/train/RoutineImportScreen')) },
               { path: 'train/routine/new', lazy: screen(() => import('../features/train/RoutineBuilderScreen')) },
               { path: 'train/routine/:id', lazy: screen(() => import('../features/train/RoutineBuilderScreen')) },
               { path: 'eat', lazy: screen(() => import('../features/eat/EatScreen')) },

@@ -145,41 +145,48 @@ function Builder({
         </Button>
       </section>
 
-      <section className="card flex flex-col gap-3 p-4" aria-labelledby="rt-week-h">
-        <div>
-          <h2 id="rt-week-h" className="h-display text-[24px]">
-            Schedule
-          </h2>
-          <p className="text-[13px] text-muted">Pick the days it repeats on, or none to start it any time from Train.</p>
-        </div>
-        <div className="grid grid-cols-7 gap-0.5" role="group" aria-label="Repeat on">
-          {WEEK_ORDER.map((dow) => {
-            const on = weekdays.includes(dow)
-            const other = occupant(dow)
-            return (
-              <button
-                key={dow}
-                type="button"
-                aria-pressed={on}
-                aria-label={`${WEEKDAY_LONG[dow]}${other ? `, currently ${other}` : ''}`}
-                onClick={() => setWeekdays((w) => (on ? w.filter((d) => d !== dow) : [...w, dow]))}
-                className={cx(
-                  'flex h-[60px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-btn-sm border px-0.5',
-                  on ? 'border-accent bg-accent text-on-accent' : 'border-border bg-surface-2 text-fg',
-                )}
-              >
-                <span className="text-[12px] font-extrabold uppercase">{WEEKDAY_SHORT[dow]}</span>
-                <span className={cx('w-full truncate text-center text-[10px] font-bold', on ? 'text-on-accent/80' : 'text-faint')}>
-                  {other ?? 'Rest'}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-        {replaced.length > 0 && (
-          <p className="text-[13px] font-semibold text-flame">Replaces {replaced.join(', ')}.</p>
-        )}
-      </section>
+      {split?.split.mode === 'rotation' ? (
+        <p className="px-1 text-[13px] text-muted">
+          Your plan is a rotation: {existing ? 'this routine keeps its place' : 'new routines join the end'} of the order. Change the order in
+          Train → Edit plan.
+        </p>
+      ) : (
+        <section className="card flex flex-col gap-3 p-4" aria-labelledby="rt-week-h">
+          <div>
+            <h2 id="rt-week-h" className="h-display text-[24px]">
+              Schedule
+            </h2>
+            <p className="text-[13px] text-muted">Pick the days it repeats on, or none to start it any time from Train.</p>
+          </div>
+          <div className="grid grid-cols-7 gap-0.5" role="group" aria-label="Repeat on">
+            {WEEK_ORDER.map((dow) => {
+              const on = weekdays.includes(dow)
+              const other = occupant(dow)
+              return (
+                <button
+                  key={dow}
+                  type="button"
+                  aria-pressed={on}
+                  aria-label={`${WEEKDAY_LONG[dow]}${other ? `, currently ${other}` : ''}`}
+                  onClick={() => setWeekdays((w) => (on ? w.filter((d) => d !== dow) : [...w, dow]))}
+                  className={cx(
+                    'flex h-[60px] min-w-0 flex-col items-center justify-center gap-0.5 rounded-btn-sm border px-0.5',
+                    on ? 'border-accent bg-accent text-on-accent' : 'border-border bg-surface-2 text-fg',
+                  )}
+                >
+                  <span className="text-[12px] font-extrabold uppercase">{WEEKDAY_SHORT[dow]}</span>
+                  <span className={cx('w-full truncate text-center text-[10px] font-bold', on ? 'text-on-accent/80' : 'text-faint')}>
+                    {other ?? 'Rest'}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          {replaced.length > 0 && (
+            <p className="text-[13px] font-semibold text-flame">Replaces {replaced.join(', ')}.</p>
+          )}
+        </section>
+      )}
 
       {error && (
         <p role="alert" className="text-[14px] font-semibold text-danger">

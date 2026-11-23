@@ -1,8 +1,9 @@
-import { Check, ChevronLeft, Plus, Trash } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, ChevronLeft, Plus, Sparkles, Trash } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { Button, IconButton } from '../../components/Button'
+import { Button, ButtonLink, IconButton } from '../../components/Button'
 import { Field } from '../../components/Field'
+import { Segmented } from '../../components/Segmented'
 import { Select } from '../../components/Select'
 import { ScreenSkeleton } from '../../components/Skeleton'
 import { SPLIT_TEMPLATES, type SplitTemplate } from '../../db/seed/splitTemplates'
@@ -31,8 +32,8 @@ export default function SplitEditorScreen() {
           <ChevronLeft size={24} aria-hidden="true" />
         </IconButton>
         <div className="min-w-0">
-          <p className="eyebrow">Training split</p>
-          <h1 className="h-display text-[34px]">{active ? 'Edit split' : 'Set up split'}</h1>
+          <p className="eyebrow">Training plan</p>
+          <h1 className="h-display text-[34px]">{active ? 'Edit plan' : 'Set up plan'}</h1>
         </div>
       </header>
       {active ? <Editor key={active.split.id} initial={active} exercises={exercises} /> : <TemplatePicker />}
@@ -89,6 +90,14 @@ function Editor({ initial, exercises }: { initial: ActiveSplit; exercises: Map<s
     setDays((ds) => [...ds, { id: uid(), splitId: split.id, name: `Day ${letter}`, order: ds.length, exercises: [] }])
   }
 
+  const moveDay = (i: number, by: -1 | 1) =>
+    setDays((ds) => {
+      const next = [...ds]
+      ;[next[i], next[i + by]] = [next[i + by]!, next[i]!]
+      return next
+    })
+
+  const rotation = split.mode === 'rotation'
   const pickerDay = days.find((d) => d.id === pickerFor)
 
   return (
@@ -114,34 +123,55 @@ function Editor({ initial, exercises }: { initial: ActiveSplit; exercises: Map<s
         )}
       </Field>
 
-      <section className="card flex flex-col gap-2 p-4" aria-labelledby="week-h">
-        <h2 id="week-h" className="h-display text-[24px]">
-          Week
+      <section className="card flex flex-col gap-3 p-4" aria-labelledby="mode-h">
+        <h2 id="mode-h" className="h-display text-[24px]">
+          Plan by
         </h2>
-        {WEEK_ORDER.map((dow) => (
-          <label key={dow} className="flex items-center gap-3">
-            <span className="w-12 shrink-0 text-[14px] font-extrabold uppercase text-muted" aria-hidden="true">
-              {WEEKDAY_SHORT[dow]}
-            </span>
-            <span className="sr-only">{WEEKDAY_LONG[dow]}</span>
-            <div className="min-w-0 flex-1">
-              <Select
-                value={split.schedule[dow] ?? ''}
-                onChange={(e) =>
-                  setSplit((s) => ({ ...s, schedule: s.schedule.map((v, i) => (i === dow ? e.target.value || null : v)) }))
-                }
-              >
-                <option value="">Rest</option>
-                {days.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name}
-                  </option>
-                ))}
-              </Select>
-            </div>
-          </label>
-        ))}
+        <Segmented
+          legend="Plan by"
+          hideLegend
+          options={[
+            { value: 'week', label: 'Weekdays' },
+            { value: 'rotation', label: 'Rotation' },
+          ]}
+          value={rotation ? 'rotation' : 'week'}
+          onChange={(mode) => setSplit((s) => ({ ...s, mode }))}
+        />
+        <p className="text-[13px] text-muted">
+          {rotation
+            ? 'Do your days in order whenever you train. Miss a day and the same day waits for you; nothing is skipped.'
+            : 'Each weekday has a set day or rest. Switching to Rotation keeps this week for later.'}
+        </p>
       </section>
+
+      {rotation ? (
+        <section className="card flex flex-col gap-1 p-4" aria-labelledby="order-h">
+          <h2 id="order-h" className="h-display text-[24px]">
+            Order
+          </h2>
+          <ol className="flex flex-col divide-y divide-divider">
+            {days.map((d, i) => (
+              <li key={d.id} className="flex min-h-[52px] items-center gap-3">
+                <span className="num w-6 text-center text-[15px] font-extrabold text-faint">{i + 1}</span>
+                <span className="min-w-0 flex-1 truncate text-[15px] font-bold">{d.name || 'Untitled'}</span>
+                <IconButton label={`Move ${d.name} earlier`} variant="ghost" disabled={i === 0} onClick={() => moveDay(i, -1)}>
+                  <ArrowUp size={18} aria-hidden="true" />
+                </IconButton>
+                <IconButton label={`Move ${d.name} later`} variant="ghost" disabled={i === days.length - 1} onClick={() => moveDay(i, 1)}>
+                  <ArrowDown size={18} aria-hidden="true" />
+                </IconButton>
+              </li>
+            ))}
+          </ol>
+          <p className="text-[13px] text-muted">After the last day it starts again from the top.</p>
+        </section>
+      ) : (
+        <WeekSchedule
+          schedule={split.schedule}
+          days={days}
+          onChange={(dow, id) => setSplit((s) => ({ ...s, schedule: s.schedule.map((v, i) => (i === dow ? id : v)) }))}
+        />
+      )}
 
       <section aria-labelledby="days-h" className="flex flex-col gap-4">
         <h2 id="days-h" className="h-display text-[24px]">
@@ -185,6 +215,8 @@ function Editor({ initial, exercises }: { initial: ActiveSplit; exercises: Map<s
         <TemplateButtons confirm />
       </section>
 
+      <ImportLink />
+
       <ExercisePickerSheet
         open={pickerDay !== undefined}
         title={`Add to ${pickerDay?.name ?? ''}`}
@@ -199,6 +231,42 @@ function Editor({ initial, exercises }: { initial: ActiveSplit; exercises: Map<s
         }}
       />
     </>
+  )
+}
+
+function WeekSchedule({
+  schedule,
+  days,
+  onChange,
+}: {
+  schedule: (string | null)[]
+  days: SplitDay[]
+  onChange: (dow: number, dayId: string | null) => void
+}) {
+  return (
+    <section className="card flex flex-col gap-2 p-4" aria-labelledby="week-h">
+      <h2 id="week-h" className="h-display text-[24px]">
+        Week
+      </h2>
+      {WEEK_ORDER.map((dow) => (
+        <label key={dow} className="flex items-center gap-3">
+          <span className="w-12 shrink-0 text-[14px] font-extrabold uppercase text-muted" aria-hidden="true">
+            {WEEKDAY_SHORT[dow]}
+          </span>
+          <span className="sr-only">{WEEKDAY_LONG[dow]}</span>
+          <div className="min-w-0 flex-1">
+            <Select value={schedule[dow] ?? ''} onChange={(e) => onChange(dow, e.target.value || null)}>
+              <option value="">Rest</option>
+              {days.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+        </label>
+      ))}
+    </section>
   )
 }
 
@@ -245,6 +313,15 @@ function TemplatePicker() {
     <section className="flex flex-col gap-3" aria-label="Choose a starting point">
       <p className="text-[15px] text-muted">Start from a template, then tweak days, exercises, sets and reps.</p>
       <TemplateButtons />
+      <ImportLink />
     </section>
+  )
+}
+
+function ImportLink() {
+  return (
+    <ButtonLink to="/train/import" variant="surface" block icon={<Sparkles size={18} aria-hidden="true" />}>
+      Import a routine designed with AI
+    </ButtonLink>
   )
 }

@@ -8,7 +8,7 @@ import { Ring } from '../../components/Ring'
 import { ScreenSkeleton } from '../../components/Skeleton'
 import { db } from '../../db/db'
 import { MUSCLE_LABEL } from '../../db/seed/exercises'
-import type { Exercise, Macros, Settings } from '../../db/types'
+import type { Exercise, Macros, Settings, SplitDay } from '../../db/types'
 import {
   useActiveSplit,
   useActiveWorkout,
@@ -19,6 +19,7 @@ import {
   type ActiveSplit,
 } from '../../hooks/useAppData'
 import { sumMacros } from '../../lib/calc/nutrition'
+import type { RotationPlan } from '../../lib/calc/rotation'
 import { planForDate } from '../../lib/calc/schedule'
 import { estimateSessionMinutes } from '../../lib/calc/workoutTime'
 import { formatHeaderDate, toISODate, WEEKDAY_SHORT } from '../../lib/date'
@@ -29,6 +30,7 @@ import { QuickTiles } from './QuickTiles'
 import { ReminderBanner } from './ReminderBanner'
 import { useLastSession, useStreak } from './useTodayData'
 import { useStartWorkout } from '../workout/useStartWorkout'
+import { useRotationPlan } from '../train/useRotationPlan'
 
 function useEatenToday(): Macros | undefined {
   return useLiveQuery(async () => sumMacros((await db.foodLogs.where('date').equals(toISODate()).toArray()).map((l) => l.macros)))
@@ -53,6 +55,7 @@ export default function TodayScreen() {
   const streak = useStreak()
   const last = useLastSession()
   const trainedToday = useTrainedToday()
+  const rotation = useRotationPlan(split)
 
   if (
     !profile ||
@@ -64,7 +67,8 @@ export default function TodayScreen() {
     !eaten ||
     streak === undefined ||
     last === undefined ||
-    !trainedToday
+    !trainedToday ||
+    rotation === undefined
   ) {
     return <ScreenSkeleton />
   }
@@ -116,7 +120,7 @@ export default function TodayScreen() {
       {workout ? (
         <ResumeCard workout={workout} />
       ) : (
-        <SessionCard active={split} exercises={exercises} settings={settings} now={now} trainedToday={trainedToday} />
+        <SessionCard active={split} rotation={rotation} exercises={exercises} settings={settings} now={now} trainedToday={trainedToday} />
       )}
 
       <QuickTiles unit={settings.weightUnit} waterGoal={settings.waterGoalGlasses} />
@@ -128,12 +132,15 @@ export default function TodayScreen() {
 
 function SessionCard({
   active,
+  rotation,
   exercises,
   settings,
   now,
   trainedToday,
 }: {
   active: ActiveSplit | null
+  /** Set for rotation plans. */
+  rotation: RotationPlan | null
   exercises: Map<string, Exercise>
   settings: Settings
   now: Date
@@ -154,6 +161,23 @@ function SessionCard({
     )
   }
 
+  if (active.split.mode === 'rotation') {
+    if (!rotation?.next) return null
+    const { next, doneToday } = rotation
+    return (
+      <PlannedSession
+        day={next}
+        eyebrow={doneToday ? 'Next time' : 'Up next'}
+        doneNote={doneToday ? `${doneToday.name} done today — recover well.` : null}
+        startLabel={doneToday ? `Start ${next.name} anyway` : 'Start workout'}
+        exercises={exercises}
+        settings={settings}
+        onStart={() => void start(next.id)}
+        starting={starting}
+      />
+    )
+  }
+
   const plan = planForDate(active.split, active.days, now)
 
   if (!plan.day) {
@@ -170,7 +194,43 @@ function SessionCard({
     )
   }
 
-  const dayExercises = plan.day.exercises.flatMap((e) => {
+  const day = plan.day
+  const done = trainedToday.has(day.id)
+  return (
+    <PlannedSession
+      day={day}
+      eyebrow="Today's session"
+      doneNote={done ? 'Done for today — recover well.' : null}
+      startLabel={done ? 'Train again' : 'Start workout'}
+      exercises={exercises}
+      settings={settings}
+      onStart={() => void start(day.id)}
+      starting={starting}
+    />
+  )
+}
+
+function PlannedSession({
+  day,
+  eyebrow,
+  doneNote,
+  startLabel,
+  exercises,
+  settings,
+  onStart,
+  starting,
+}: {
+  day: SplitDay
+  eyebrow: string
+  /** Shown instead of the session details once you've trained today. */
+  doneNote: string | null
+  startLabel: string
+  exercises: Map<string, Exercise>
+  settings: Settings
+  onStart: () => void
+  starting: boolean
+}) {
+  const dayExercises = day.exercises.flatMap((e) => {
     const ex = exercises.get(e.exerciseId)
     return ex ? [{ ...e, ex }] : []
   })
@@ -180,17 +240,15 @@ function SessionCard({
     { compoundSec: settings.restCompoundSec, accessorySec: settings.restAccessorySec },
   )
 
-  const done = trainedToday.has(plan.day.id)
-
   return (
     <HeroCard labelledBy="session-h">
-      <p className="text-[12px] font-extrabold uppercase tracking-[0.12em]">Today's session</p>
+      <p className="text-[12px] font-extrabold uppercase tracking-[0.12em]">{eyebrow}</p>
       <h2 id="session-h" className="h-display mt-1 text-[44px]">
-        {plan.day.name} day
+        {day.name} day
       </h2>
-      {done ? (
+      {doneNote ? (
         <p className="mt-1 flex items-center gap-1.5 text-[15px] font-extrabold">
-          <CircleCheck size={18} aria-hidden="true" /> Done for today — recover well.
+          <CircleCheck size={18} aria-hidden="true" /> {doneNote}
         </p>
       ) : (
         <>
@@ -205,10 +263,10 @@ function SessionCard({
         block
         className="mt-4"
         disabled={starting}
-        onClick={() => void start(plan.day!.id)}
+        onClick={onStart}
         icon={<Play size={18} fill="currentColor" aria-hidden="true" />}
       >
-        {done ? 'Train again' : 'Start workout'}
+        {startLabel}
       </Button>
     </HeroCard>
   )
