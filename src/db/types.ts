@@ -114,8 +114,15 @@ export interface Split {
   id: string
   name: string
   schedule: (string | null)[]
+  /**
+   * How routines are planned: `week` (default) follows `schedule`; `rotation` does the days in `order`, one after
+   * another whenever you train (`schedule` is kept so switching back restores it). Missing = `week`.
+   */
+  mode?: PlanMode
   createdAt: number
 }
+
+export type PlanMode = 'week' | 'rotation'
 
 export interface SplitDay {
   id: string

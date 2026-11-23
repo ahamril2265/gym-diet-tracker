@@ -1,5 +1,7 @@
 import type { BodyWeight, ISODate, Workout, WorkoutSet } from '../../db/types'
 import { addDays, fromISODate } from '../date'
+import { ROTATION_MAX_REST } from './rotation'
+import { streakTimeline } from './streak'
 import { detectPRs, emptyBests, isCountedSet, volume, withSets, type Bests } from './strength'
 
 /*
@@ -14,10 +16,12 @@ export type AchievementUnit = 'count' | 'days' | 'weeks' | 'kg' | 'ratio'
 export interface AchievementInput {
   today: ISODate
   /** Finished workouts only (`endedAt` set). */
-  workouts: Pick<Workout, 'id' | 'date' | 'startedAt'>[]
+  workouts: Pick<Workout, 'id' | 'date' | 'startedAt' | 'splitDayId'>[]
   sets: Pick<WorkoutSet, 'id' | 'workoutId' | 'exerciseId' | 'date' | 'order' | 'kg' | 'reps' | 'isWarmup' | 'done'>[]
   /** Current split's week (index = `Date#getDay()`, `null` = rest), or `null` with no split. */
   schedule: (string | null)[] | null
+  /** Set when the split is a rotation: its routine ids in order (weekday `schedule` is then ignored). */
+  rotation?: string[]
   /** Protein eaten per day with food logged. */
   foodDays: { date: ISODate; protein: number }[]
   water: { date: ISODate; glasses: number }[]
@@ -229,30 +233,26 @@ function workoutCount(i: AchievementInput): Point[] {
   return sortedWorkouts(i).map((w, n) => ({ date: w.date, value: n + 1 }))
 }
 
-/**
- * Longest streak so far, day by day: a day keeps the streak when you trained or the split planned rest (as on
- * Today). An untrained training day today doesn't break it yet. Starts at the first workout.
- */
+/** Longest streak so far, day by day, by the same rules as Today's streak (weekday or rotation plan). */
 function bestStreak(i: AchievementInput): Point[] {
-  const trained = new Set(i.workouts.map((w) => w.date))
-  if (!trained.size) return []
-  const isRest = (d: ISODate) => i.schedule !== null && (i.schedule[fromISODate(d).getDay()] ?? null) === null
+  const rule = i.rotation ? { maxRest: ROTATION_MAX_REST } : { schedule: i.schedule }
   const points: Point[] = []
-  let run = 0
   let best = 0
-  for (let d = [...trained].sort()[0]!; d <= i.today; d = addDays(d, 1)) {
-    if (trained.has(d) || isRest(d)) run++
-    else if (d !== i.today) run = 0
-    if (run > best) {
-      best = run
-      points.push({ date: d, value: best })
+  for (const { date, streak } of streakTimeline(i.today, i.workouts.map((w) => w.date), rule)) {
+    if (streak > best) {
+      best = streak
+      points.push({ date, value: best })
     }
   }
   return points
 }
 
-/** Weeks (Monday to Sunday) where every day the split plans training has a workout. Needs a split. */
+/**
+ * Weeks (Monday to Sunday) where every planned workout was done. Weekday plans: every day the split plans
+ * training has a workout. Rotation plans: every routine in the rotation was done that week. Needs a split.
+ */
 function perfectWeeks(i: AchievementInput): Point[] {
+  if (i.rotation) return rotationWeeks(i, i.rotation)
   if (!i.schedule || i.schedule.every((d) => d === null)) return []
   const trained = new Set(i.workouts.map((w) => w.date))
   if (!trained.size) return []
@@ -263,6 +263,22 @@ function perfectWeeks(i: AchievementInput): Point[] {
     if (planned.length && planned.every((d) => trained.has(d))) points.push({ date: planned[planned.length - 1]!, value: points.length + 1 })
   }
   return points
+}
+
+function rotationWeeks(i: AchievementInput, rotation: string[]): Point[] {
+  if (!rotation.length) return []
+  const byWeek = new Map<ISODate, { done: Set<string>; completedOn?: ISODate }>()
+  for (const w of [...i.workouts].sort((a, b) => a.startedAt - b.startedAt)) {
+    if (!w.splitDayId || !rotation.includes(w.splitDayId) || w.date > i.today) continue
+    const week = byWeek.get(mondayOf(w.date)) ?? { done: new Set<string>() }
+    week.done.add(w.splitDayId)
+    if (!week.completedOn && week.done.size === rotation.length) week.completedOn = w.date
+    byWeek.set(mondayOf(w.date), week)
+  }
+  return [...byWeek.values()]
+    .flatMap((w) => (w.completedOn ? [w.completedOn] : []))
+    .sort()
+    .map((date, n) => ({ date, value: n + 1 }))
 }
 
 function mondayOf(iso: ISODate): ISODate {

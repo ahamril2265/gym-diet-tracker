@@ -29,7 +29,7 @@ let n = 0
 function session(date: ISODate, exerciseId = 'bench-press', lifts: [number, number][] = [[60, 5]]) {
   const id = `w${++n}`
   return {
-    workout: { id, date, startedAt: Date.parse(`${date}T10:00:00`) },
+    workout: { id, date, startedAt: Date.parse(`${date}T10:00:00`), splitDayId: null as string | null },
     sets: lifts.map(([kg, reps], order) => ({ id: `${id}-s${order}`, workoutId: id, exerciseId, date, order, kg, reps, isWarmup: false, done: true })),
   }
 }
@@ -109,6 +109,29 @@ describe('computeAchievements', () => {
     const b = computeAchievements(withSessions([...week1, ...week2, ...week3].map((d) => session(d)), { schedule }))
     expect(get(b, 'perfect-week-1').unlockedOn).toBe(addDays(MON, 4))
     expect(get(b, 'perfect-week-4').current).toBe(2)
+  })
+
+  it('rotation plans: a perfect week means every routine done that week', () => {
+    const s = (date: string, splitDayId: string) => {
+      const x = session(date)
+      return { ...x, workout: { ...x.workout, splitDayId } }
+    }
+    const list = [
+      s(MON, 'push'),
+      s(addDays(MON, 3), 'pull'),
+      s(addDays(MON, 6), 'legs'), // week 1 complete on Sunday
+      s(addDays(MON, 8), 'push'),
+      s(addDays(MON, 10), 'pull'), // week 2 missing legs
+    ]
+    const b = computeAchievements(withSessions(list, { rotation: ['push', 'pull', 'legs'] }))
+    expect(get(b, 'perfect-week-1').unlockedOn).toBe(addDays(MON, 6))
+    expect(get(b, 'perfect-week-4').current).toBe(1)
+  })
+
+  it('rotation plans: streaks allow two rest days in a row', () => {
+    const days = [0, 3, 6, 9].map((d) => addDays(MON, d)) // every third day
+    const b = computeAchievements(withSessions(days.map((d) => session(d)), { rotation: ['a'], today: addDays(MON, 9) }))
+    expect(get(b, 'streak-7')).toMatchObject({ unlockedOn: addDays(MON, 6), current: 10 })
   })
 
   it('needs a split for perfect weeks', () => {

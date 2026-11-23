@@ -1,7 +1,7 @@
 import { uid } from '../lib/id'
 import { db } from './db'
 import { instantiateTemplate, type SplitTemplate } from './seed/splitTemplates'
-import type { Split, SplitDay, SplitExercise } from './types'
+import type { PlanMode, Split, SplitDay, SplitExercise } from './types'
 
 /** Writes a split and exactly this list of days (days removed from the list are deleted). */
 export async function saveSplit(split: Split, days: SplitDay[]): Promise<void> {
@@ -21,11 +21,14 @@ async function replaceActive(split: Split, days: SplitDay[]): Promise<string> {
   await db.transaction('rw', db.splits, db.splitDays, db.settings, async () => {
     const settings = await db.settings.get('app')
     const oldId = settings?.activeSplitId
+    let mode: PlanMode | undefined
     if (oldId) {
+      // A new template or blank split keeps how you chose to plan (weekdays or rotation).
+      mode = (await db.splits.get(oldId))?.mode
       await db.splitDays.where('splitId').equals(oldId).delete()
       await db.splits.delete(oldId)
     }
-    await db.splits.add(split)
+    await db.splits.add(mode ? { ...split, mode } : split)
     await db.splitDays.bulkAdd(days)
     await db.settings.update('app', { activeSplitId: split.id })
   })
@@ -82,6 +85,26 @@ export async function saveRoutine(input: RoutineInput): Promise<string> {
     )
     await db.splits.update(split.id, { schedule })
     return day.id
+  })
+}
+
+/** Plans the active split by weekday or as a rotation. The weekday schedule is kept, so switching back restores it. */
+export async function setPlanMode(mode: PlanMode): Promise<void> {
+  const settings = await db.settings.get('app')
+  if (settings?.activeSplitId) await db.splits.update(settings.activeSplitId, { mode })
+}
+
+/** Moves a routine one place earlier (-1) or later (+1) in its split's order (the rotation order). */
+export async function moveRoutine(id: string, by: -1 | 1): Promise<void> {
+  await db.transaction('rw', db.splitDays, async () => {
+    const day = await db.splitDays.get(id)
+    if (!day) return
+    const days = await db.splitDays.where('splitId').equals(day.splitId).sortBy('order')
+    const from = days.findIndex((d) => d.id === id)
+    const to = from + by
+    if (to < 0 || to >= days.length) return
+    ;[days[from], days[to]] = [days[to]!, days[from]!]
+    await db.splitDays.bulkPut(days.map((d, order) => ({ ...d, order })))
   })
 }
 

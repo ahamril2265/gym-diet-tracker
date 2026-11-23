@@ -2,29 +2,52 @@ import type { ISODate } from '../../db/types'
 import { addDays, fromISODate } from '../date'
 
 /**
- * Streak = consecutive days (ending today) where you either trained, or the split scheduled a rest day.
- *
- * - Today only counts once it's done: an untrained training day doesn't break the streak yet.
- * - Counting stops at your first ever workout, so scheduled rest days before you started don't count.
- * - The current split's weekly schedule is used for past days too.
+ * How rest days count toward a streak. Weekday plans: a day keeps the streak when you trained or the split
+ * planned rest (`schedule` entry `null`; a `null` schedule means no rest days). Rotation plans have no planned
+ * rest, so up to `maxRest` untrained days in a row keep it instead.
  */
+export type StreakRule = { schedule: (string | null)[] | null; maxRest?: undefined } | { schedule?: undefined; maxRest: number }
+
+/**
+ * The streak day by day, from your first workout to `today` (each entry is the streak at the end of that day).
+ * Rest days that keep the streak count toward it. Today only breaks it once it's over: an untrained day today
+ * doesn't break it yet.
+ */
+export function streakTimeline(today: ISODate, workoutDates: Iterable<ISODate>, rule: StreakRule): { date: ISODate; streak: number }[] {
+  const trained = new Set(workoutDates)
+  if (trained.size === 0) return []
+  const out: { date: ISODate; streak: number }[] = []
+  const schedule = rule.schedule ?? null
+  const isPlannedRest = (d: ISODate) => schedule !== null && (schedule[fromISODate(d).getDay()] ?? null) === null
+  let run = 0
+  let restInRow = 0
+  for (let d = [...trained].sort()[0]!; d <= today; d = addDays(d, 1)) {
+    if (trained.has(d)) {
+      run++
+      restInRow = 0
+    } else if (rule.maxRest !== undefined) {
+      restInRow++
+      if (restInRow <= rule.maxRest) run++
+      else if (d !== today) run = 0
+    } else if (isPlannedRest(d)) {
+      run++
+    } else if (d !== today) {
+      run = 0
+    }
+    out.push({ date: d, streak: run })
+  }
+  return out
+}
+
+/** Current streak in days (see `streakTimeline`). */
 export function computeStreak(
   today: ISODate,
   workoutDates: Iterable<ISODate>,
   /** 7 entries indexed by `Date#getDay()`; `null` = rest. `null` schedule = no rest days. */
   schedule: (string | null)[] | null,
+  /** Rotation plans: untrained days in a row that keep the streak (replaces the schedule's rest days). */
+  maxRest?: number,
 ): number {
-  const trained = new Set(workoutDates)
-  if (trained.size === 0) return 0
-  const first = [...trained].sort()[0]!
-  const isRest = (d: ISODate) => schedule !== null && (schedule[fromISODate(d).getDay()] ?? null) === null
-  const ok = (d: ISODate) => trained.has(d) || isRest(d)
-
-  let day = ok(today) ? today : addDays(today, -1)
-  let count = 0
-  while (day >= first && ok(day)) {
-    count++
-    day = addDays(day, -1)
-  }
-  return count
+  const timeline = streakTimeline(today, workoutDates, maxRest === undefined ? { schedule } : { maxRest })
+  return timeline.length ? timeline[timeline.length - 1]!.streak : 0
 }

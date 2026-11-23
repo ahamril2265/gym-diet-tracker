@@ -14,15 +14,18 @@ export async function loadAchievementInput(database: AppDB = db, today: ISODate 
     const finished = new Set(workouts.map((w) => w.id))
     const sets = (await database.sets.toArray()).filter((s) => finished.has(s.workoutId))
     const split = settings.activeSplitId ? await database.splits.get(settings.activeSplitId) : undefined
+    const rotation =
+      split?.mode === 'rotation' ? (await database.splitDays.where('splitId').equals(split.id).sortBy('order')).map((d) => d.id) : undefined
 
     const protein = new Map<ISODate, number>()
     await database.foodLogs.each((l) => void protein.set(l.date, (protein.get(l.date) ?? 0) + l.macros.protein))
 
     return {
       today,
-      workouts: workouts.map(({ id, date, startedAt }) => ({ id, date, startedAt })),
+      workouts: workouts.map(({ id, date, startedAt, splitDayId }) => ({ id, date, startedAt, splitDayId })),
       sets,
       schedule: split?.schedule ?? null,
+      ...(rotation ? { rotation } : {}),
       foodDays: [...protein].map(([date, p]) => ({ date, protein: p })),
       water: await database.water.toArray(),
       bodyWeights: await database.bodyWeights.toArray(),

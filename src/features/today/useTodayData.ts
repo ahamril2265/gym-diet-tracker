@@ -4,6 +4,7 @@ import type { Workout } from '../../db/types'
 import { historyBestsFor } from '../../db/workouts'
 import { percentChange } from '../../lib/calc/nutrition'
 import { summarizeSession, type SessionSummary } from '../../lib/calc/session'
+import { ROTATION_MAX_REST } from '../../lib/calc/rotation'
 import { computeStreak } from '../../lib/calc/streak'
 import type { Bests } from '../../lib/calc/strength'
 import { volume } from '../../lib/calc/strength'
@@ -18,6 +19,7 @@ export function useStreak(): number | undefined {
       toISODate(),
       workouts.map((w) => w.date),
       split?.schedule ?? null,
+      split?.mode === 'rotation' ? ROTATION_MAX_REST : undefined,
     )
   })
 }

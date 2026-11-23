@@ -80,6 +80,18 @@ describe('planReminders', () => {
     expect(a.id).toBe(b.id)
   })
 
+  it('rotation plans: a workout reminder every day naming the routine up next, skipped once trained today', () => {
+    const workoutOnly = { ...DEFAULT_SETTINGS.reminders, workout: { enabled: true, time: '18:00' } }
+    const rotation = { ...full, split: { ...split, mode: 'rotation' as const }, trainingDay: 'Legs' }
+    const plan = planReminders(at(6), workoutOnly, rotation, new Set(), 3)
+    expect(plan.map((p) => `${p.at.getDate()} ${p.body}`)).toEqual([
+      '27 Legs day is on the plan today.',
+      '28 Legs day is on the plan today.',
+      '29 Legs day is on the plan today.',
+    ])
+    expect(planReminders(at(6), workoutOnly, { ...rotation, trainedToday: true }, new Set(), 2).map((p) => p.at.getDate())).toEqual([28])
+  })
+
   it('plans nothing when reminders are off or there is no split for workouts', () => {
     expect(planReminders(at(6), DEFAULT_SETTINGS.reminders, full)).toEqual([])
     expect(planReminders(at(6), { ...DEFAULT_SETTINGS.reminders, workout: { enabled: true, time: '18:00' } }, { ...full, split: null })).toEqual([])

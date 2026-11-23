@@ -4,14 +4,14 @@ import { planForDate } from './calc/schedule'
 export type ReminderKind = 'workout' | 'weighIn' | 'water'
 
 export const REMINDER_INFO: Record<ReminderKind, { label: string; desc: string }> = {
-  workout: { label: 'Workout', desc: 'On training days, if you haven’t trained yet' },
+  workout: { label: 'Workout', desc: 'On training days (every day with a rotation), if you haven’t trained yet' },
   weighIn: { label: 'Weigh-in', desc: 'If you haven’t logged your weight today' },
   water: { label: 'Water', desc: 'If you’re below your daily water goal' },
 }
 
 /** What today looks like, for deciding which reminders still matter. */
 export interface ReminderContext {
-  /** Name of today's scheduled split day, or null on a rest day / no split. */
+  /** Name of today's scheduled split day (rotation plans: the routine up next), or null on a rest day / no split. */
   trainingDay: string | null
   trainedToday: boolean
   weighedToday: boolean
@@ -121,7 +121,9 @@ export function planReminders(
       if (today && handled.has(kind)) continue
       const id = KIND_NUM[kind] * 100_000 + (dayNumber(day) % 100_000)
       if (kind === 'workout') {
-        const name = ctx.split ? planForDate(ctx.split, ctx.splitDays, day).day?.name : undefined
+        // Rotation plans train any day: remind daily with whatever is up next.
+        const name =
+          ctx.split?.mode === 'rotation' ? ctx.trainingDay : ctx.split ? planForDate(ctx.split, ctx.splitDays, day).day?.name : undefined
         if (!name || (today && ctx.trainedToday)) continue
         out.push({ id, kind, at, title: 'Time to train', body: `${name} day is on the plan today.`, url: '/' })
       } else if (kind === 'weighIn') {
