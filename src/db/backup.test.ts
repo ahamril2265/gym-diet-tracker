@@ -3,6 +3,7 @@ import { toCsv } from '../lib/csv'
 import { logWeight, updateSettings } from './actions'
 import { createBackup, dataUrlToBlob, blobToDataUrl, exportCsv, parseBackup, restoreBackup } from './backup'
 import { addPhoto, saveMeasurements } from './body'
+import { addCustomExercise } from './exercises'
 import { db } from './db'
 import { addLog } from './food'
 import { initDb } from './init'
@@ -77,6 +78,17 @@ describe('JSON backup', () => {
     const photo = (await db.photos.toArray())[0]!
     expect([...new Uint8Array(await photo.blob.arrayBuffer())]).toEqual([1, 2, 3, 250])
     expect(photo.thumb).toBeUndefined() // thumbnails aren't backed up; they're rebuilt on view
+  })
+
+  it('keeps custom exercises’ alternatives through a backup and restore', async () => {
+    const exId = await addCustomExercise({ name: 'Landmine Press', muscle: 'shoulders', equipment: 'barbell', isCompound: true, alternatives: ['overhead-press'] })
+    const json = JSON.stringify(await createBackup(db, { includePhotos: false }))
+    await Promise.all(db.tables.map((t) => t.clear()))
+    await initDb(db)
+    const parsed = parseBackup(json)
+    if (!parsed.ok) throw new Error('parse')
+    await restoreBackup(db, parsed.backup, 'replace')
+    expect((await db.exercises.get(exId))?.alternatives).toEqual(['overhead-press'])
   })
 
   it('merges without wiping other data', async () => {

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db'
-import { addCustomExercise, deleteCustomExercise } from './exercises'
+import { addCustomExercise, deleteCustomExercise, updateCustomExercise } from './exercises'
 import { initDb } from './init'
 import { SPLIT_TEMPLATES } from './seed/splitTemplates'
 import { applyTemplate, createBlankSplit, deleteRoutine, saveRoutine, saveSplit } from './splits'
@@ -42,6 +42,29 @@ describe('custom exercises', () => {
     await db.splitDays.put({ id: 'd', splitId: 's', name: 'X', order: 0, exercises: [{ exerciseId: exId, sets: 3, repMin: 8, repMax: 12 }] })
     expect(await deleteCustomExercise(exId)).toBe(true)
     expect((await db.splitDays.get('d'))?.exercises).toEqual([])
+  })
+
+  it('save their alternatives on add and update, without duplicates or themselves', async () => {
+    const exId = await addCustomExercise({
+      name: 'Landmine Press',
+      muscle: 'shoulders',
+      equipment: 'barbell',
+      isCompound: true,
+      alternatives: ['overhead-press', 'overhead-press', 'arnold-press'],
+    })
+    expect((await db.exercises.get(exId))?.alternatives).toEqual(['overhead-press', 'arnold-press'])
+    await updateCustomExercise(exId, { alternatives: ['db-shoulder-press', exId] })
+    expect((await db.exercises.get(exId))?.alternatives).toEqual(['db-shoulder-press'])
+    // Updating other fields leaves the alternatives alone.
+    await updateCustomExercise(exId, { name: 'Landmine' })
+    expect((await db.exercises.get(exId))?.alternatives).toEqual(['db-shoulder-press'])
+  })
+
+  it('are removed from other exercises’ alternatives when deleted', async () => {
+    const a = await addCustomExercise({ name: 'A', muscle: 'chest', equipment: 'cable', isCompound: false })
+    const b = await addCustomExercise({ name: 'B', muscle: 'chest', equipment: 'cable', isCompound: false, alternatives: [a, 'cable-fly'] })
+    expect(await deleteCustomExercise(a)).toBe(true)
+    expect((await db.exercises.get(b))?.alternatives).toEqual(['cable-fly'])
   })
 
   it('refuse deletion once they have logged sets, and built-ins are never deleted', async () => {

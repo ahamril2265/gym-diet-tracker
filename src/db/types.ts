@@ -101,6 +101,11 @@ export interface Exercise {
   equipment: Equipment
   isCompound: boolean
   custom: boolean
+  /**
+   * Exercise ids the user picked as stand-ins (custom exercises). Built-in alternatives live in code
+   * (seed/alternatives.ts), not here. Not indexed, so adding it needed no schema change.
+   */
+  alternatives?: string[]
 }
 
 export interface SplitExercise {

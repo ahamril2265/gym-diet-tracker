@@ -141,15 +141,15 @@ export async function addExercise(workoutId: string, exerciseId: string): Promis
   })
 }
 
-/** Swaps an exercise in place; its sets are replaced with the new exercise's prefilled sets. */
-export async function replaceExercise(workoutId: string, oldId: string, newId: string): Promise<void> {
-  await db.transaction('rw', db.workouts, db.sets, async () => {
+/**
+ * Swaps an exercise in place: same spot in the session, same planned sets and reps. Its sets are replaced with
+ * the new exercise's prefilled sets. Refused (`false`) when the new exercise is already in the session.
+ */
+export async function replaceExercise(workoutId: string, oldId: string, newId: string): Promise<boolean> {
+  return db.transaction('rw', db.workouts, db.sets, async () => {
     const w = await db.workouts.get(workoutId)
-    if (!w || !w.exerciseOrder.includes(oldId) || oldId === newId) return
-    if (w.exerciseOrder.includes(newId)) {
-      await removeExerciseInTx(w, oldId)
-      return
-    }
+    if (!w || !w.exerciseOrder.includes(oldId) || oldId === newId) return false
+    if (w.exerciseOrder.includes(newId)) return false
     const target = w.targets[oldId] ?? { ...DEFAULT_TARGET }
     await db.sets.where('workoutId').equals(workoutId).and((s) => s.exerciseId === oldId).delete()
     await db.sets.bulkAdd(await plannedSetRows(w, newId, target.sets))
@@ -158,6 +158,7 @@ export async function replaceExercise(workoutId: string, oldId: string, newId: s
       targets: { ...omit(w.targets, oldId), [newId]: target },
       exerciseNotes: omit(w.exerciseNotes, oldId),
     })
+    return true
   })
 }
 

@@ -45,6 +45,26 @@ beforeEach(async () => {
   await db.splitDays.put(day)
 })
 
+describe('replaceExercise (swap)', () => {
+  it('keeps the planned sets and reps and the spot in the session', async () => {
+    const id = await startWorkout('day-push')
+    expect(await replaceExercise(id, 'bench-press', 'db-bench-press')).toBe(true)
+    const w = (await db.workouts.get(id))!
+    expect(w.exerciseOrder).toEqual(['db-bench-press', 'lateral-raise'])
+    expect(w.targets['db-bench-press']).toEqual({ sets: 3, repMin: 6, repMax: 8 })
+    expect(w.targets['bench-press']).toBeUndefined()
+    expect(await setsOf(id, 'db-bench-press')).toHaveLength(3)
+  })
+
+  it('refuses an exercise that is already in the session, changing nothing', async () => {
+    const id = await startWorkout('day-push')
+    const before = await db.workouts.get(id)
+    expect(await replaceExercise(id, 'bench-press', 'lateral-raise')).toBe(false)
+    expect(await db.workouts.get(id)).toEqual(before)
+    expect(await setsOf(id, 'bench-press')).toHaveLength(3)
+  })
+})
+
 describe('workout lifecycle', () => {
   it('starts from a split day with the planned exercises, targets and empty sets', async () => {
     const id = await startWorkout('day-push', new Date(2026, 8, 21, 18, 0))

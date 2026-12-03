@@ -76,7 +76,13 @@ export function ExerciseCard(props: ExerciseCardProps) {
             <span className="num">{formatTarget(target)}</span>
           </p>
         </div>
-        <IconButton label={`Replace ${exercise.name}`} variant="ghost" onClick={onReplace}>
+        <IconButton
+          label={`Swap ${exercise.name} for an alternative`}
+          variant="ghost"
+          onClick={() => {
+            if (!sets.some((s) => s.done) || window.confirm(`Swap ${exercise.name}? Its ticked sets will be removed.`)) onReplace()
+          }}
+        >
           <ArrowLeftRight size={18} aria-hidden="true" />
         </IconButton>
         <IconButton

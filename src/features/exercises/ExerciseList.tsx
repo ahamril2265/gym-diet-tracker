@@ -22,6 +22,11 @@ export interface ExerciseListProps {
   /** Multi-select mode: rows toggle instead of picking, and show their pick order. */
   selectedIds?: string[]
   onToggle?: (ex: Exercise) => void
+  /** Shown first under `suggestedTitle` (e.g. an exercise's alternatives); the full list follows under "All exercises". */
+  suggested?: Exercise[]
+  suggestedTitle?: string
+  /** Left out entirely (e.g. the exercise being edited). */
+  hiddenIds?: Set<string>
 }
 
 export function filterExercises(all: Exercise[], query: string, muscle: Muscle | 'all', equipment: Equipment | 'all') {
@@ -38,7 +43,17 @@ export function filterExercises(all: Exercise[], query: string, muscle: Muscle |
 }
 
 /** Searchable exercise list grouped by muscle, with muscle chips and an equipment filter. */
-export function ExerciseList({ onSelect, canSelect = () => true, disabledIds, autoFocus, selectedIds, onToggle }: ExerciseListProps) {
+export function ExerciseList({
+  onSelect,
+  canSelect = () => true,
+  disabledIds,
+  autoFocus,
+  selectedIds,
+  onToggle,
+  suggested,
+  suggestedTitle = 'Swap with',
+  hiddenIds,
+}: ExerciseListProps) {
   const all = useLiveQuery(() => db.exercises.orderBy('name').toArray())
   const [query, setQuery] = useState('')
   const [muscle, setMuscle] = useState<Muscle | 'all'>('all')
@@ -46,9 +61,33 @@ export function ExerciseList({ onSelect, canSelect = () => true, disabledIds, au
 
   const groups = useMemo(() => {
     if (!all) return []
-    const filtered = filterExercises(all, query, muscle, equipment)
+    const filtered = filterExercises(all, query, muscle, equipment).filter((e) => !hiddenIds?.has(e.id))
     return MUSCLES.map((m) => ({ muscle: m, items: filtered.filter((e) => e.muscle === m) })).filter((g) => g.items.length)
-  }, [all, query, muscle, equipment])
+  }, [all, query, muscle, equipment, hiddenIds])
+
+  const top = useMemo(
+    () => (suggested ? filterExercises(suggested, query, muscle, equipment).filter((e) => !hiddenIds?.has(e.id)) : []),
+    [suggested, query, muscle, equipment, hiddenIds],
+  )
+
+  /** In the suggested section rows also name the muscle; in the main list the group heading does. */
+  const row = (ex: Exercise, showMuscle: boolean) =>
+    onToggle ? (
+      <ToggleRow
+        ex={ex}
+        disabled={disabledIds?.has(ex.id) ?? false}
+        position={(selectedIds?.indexOf(ex.id) ?? -1) + 1}
+        onToggle={() => onToggle(ex)}
+        showMuscle={showMuscle}
+      />
+    ) : (
+      <ExerciseRow
+        ex={ex}
+        disabled={disabledIds?.has(ex.id) ?? false}
+        onSelect={onSelect && canSelect(ex) ? () => onSelect(ex) : undefined}
+        showMuscle={showMuscle}
+      />
+    )
 
   return (
     <div className="flex flex-col">
@@ -102,51 +141,58 @@ export function ExerciseList({ onSelect, canSelect = () => true, disabledIds, au
             <Skeleton key={i} className="h-14 w-full" />
           ))}
         </div>
-      ) : groups.length === 0 ? (
-        <p className="px-5 py-8 text-center text-[14px] text-muted">No exercises match. Try another search or create one.</p>
       ) : (
-        groups.map((g) => (
-          <section key={g.muscle} aria-labelledby={`grp-${g.muscle}`} className="pb-2">
-            <h3
-              id={`grp-${g.muscle}`}
-              className="sticky top-0 z-10 flex items-baseline justify-between bg-surface px-5 py-2 text-[12px] font-extrabold uppercase tracking-[0.12em] text-muted"
-            >
-              {MUSCLE_LABEL[g.muscle]}
-              <span className="num text-faint">{g.items.length}</span>
-            </h3>
-            <ul>
-              {g.items.map((ex) => (
-                <li key={ex.id}>
-                  {onToggle ? (
-                    <ToggleRow
-                      ex={ex}
-                      disabled={disabledIds?.has(ex.id) ?? false}
-                      position={(selectedIds?.indexOf(ex.id) ?? -1) + 1}
-                      onToggle={() => onToggle(ex)}
-                    />
-                  ) : (
-                    <ExerciseRow
-                      ex={ex}
-                      disabled={disabledIds?.has(ex.id) ?? false}
-                      onSelect={onSelect && canSelect(ex) ? () => onSelect(ex) : undefined}
-                    />
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))
+        <>
+          {top.length > 0 && (
+            <section aria-labelledby="grp-suggested" className="pb-2">
+              <h3
+                id="grp-suggested"
+                className="sticky top-0 z-10 flex items-baseline justify-between bg-surface px-5 py-2 text-[12px] font-extrabold uppercase tracking-[0.12em] text-accent"
+              >
+                {suggestedTitle}
+                <span className="num text-faint">{top.length}</span>
+              </h3>
+              <ul>
+                {top.map((ex) => (
+                  <li key={ex.id}>{row(ex, true)}</li>
+                ))}
+              </ul>
+              <p className="px-5 pb-1 pt-4 text-[12px] font-extrabold uppercase tracking-[0.12em] text-muted">All exercises</p>
+            </section>
+          )}
+          {groups.length === 0 ? (
+            <p className="px-5 py-8 text-center text-[14px] text-muted">No exercises match. Try another search or create one.</p>
+          ) : (
+            groups.map((g) => (
+              <section key={g.muscle} aria-labelledby={`grp-${g.muscle}`} className="pb-2">
+                <h3
+                  id={`grp-${g.muscle}`}
+                  className="sticky top-0 z-10 flex items-baseline justify-between bg-surface px-5 py-2 text-[12px] font-extrabold uppercase tracking-[0.12em] text-muted"
+                >
+                  {MUSCLE_LABEL[g.muscle]}
+                  <span className="num text-faint">{g.items.length}</span>
+                </h3>
+                <ul>
+                  {g.items.map((ex) => (
+                    <li key={ex.id}>{row(ex, false)}</li>
+                  ))}
+                </ul>
+              </section>
+            ))
+          )}
+        </>
       )}
     </div>
   )
 }
 
-function ExerciseRow({ ex, onSelect, disabled }: { ex: Exercise; onSelect?: () => void; disabled: boolean }) {
+function ExerciseRow({ ex, onSelect, disabled, showMuscle }: { ex: Exercise; onSelect?: () => void; disabled: boolean; showMuscle: boolean }) {
   const body = (
     <>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px] font-bold text-fg">{ex.name}</span>
         <span className="block text-[13px] font-semibold text-muted">
+          {showMuscle ? `${MUSCLE_LABEL[ex.muscle]} · ` : ''}
           {EQUIPMENT_LABEL[ex.equipment]} · {ex.isCompound ? 'Compound' : 'Isolation'}
         </span>
       </span>
@@ -170,7 +216,19 @@ function ExerciseRow({ ex, onSelect, disabled }: { ex: Exercise; onSelect?: () =
 }
 
 /** Multi-select row: a toggle button whose badge shows the order it was picked in (0 = not picked). */
-function ToggleRow({ ex, position, disabled, onToggle }: { ex: Exercise; position: number; disabled: boolean; onToggle: () => void }) {
+function ToggleRow({
+  ex,
+  position,
+  disabled,
+  onToggle,
+  showMuscle,
+}: {
+  ex: Exercise
+  position: number
+  disabled: boolean
+  onToggle: () => void
+  showMuscle: boolean
+}) {
   const picked = position > 0
   return (
     <button
@@ -186,6 +244,7 @@ function ToggleRow({ ex, position, disabled, onToggle }: { ex: Exercise; positio
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[15px] font-bold text-fg">{ex.name}</span>
         <span className="block text-[13px] font-semibold text-muted">
+          {showMuscle ? `${MUSCLE_LABEL[ex.muscle]} · ` : ''}
           {EQUIPMENT_LABEL[ex.equipment]} · {ex.isCompound ? 'Compound' : 'Isolation'}
           {disabled ? ' · already added' : ''}
         </span>

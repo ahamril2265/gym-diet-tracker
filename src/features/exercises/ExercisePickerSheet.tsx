@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { BottomSheet } from '../../components/BottomSheet'
 import { Button } from '../../components/Button'
 import { addCustomExercise } from '../../db/exercises'
+import type { Exercise } from '../../db/types'
 import { ExerciseForm } from './ExerciseForm'
 import { ExerciseList } from './ExerciseList'
 
@@ -11,6 +12,14 @@ interface BaseProps {
   title: string
   onClose: () => void
   disabledIds?: Set<string>
+  /** Shown first (e.g. an exercise's alternatives), above the full searchable list. */
+  suggested?: Exercise[]
+  /** Heading for `suggested` (default "Swap with"). */
+  suggestedTitle?: string
+  /** Left out of the list entirely. */
+  hiddenIds?: Set<string>
+  /** Offer "Create custom exercise" (default true). */
+  allowCreate?: boolean
 }
 
 interface SingleProps extends BaseProps {
@@ -28,7 +37,8 @@ export type ExercisePickerSheetProps = SingleProps | MultiProps
 
 /** Pick one exercise (or several, in multi mode) from the library, or create a custom one on the spot. */
 export function ExercisePickerSheet(props: ExercisePickerSheetProps) {
-  const { open, title, onClose, disabledIds } = props
+  const { open, title, onClose, disabledIds, suggested, suggestedTitle, hiddenIds, allowCreate = true } = props
+  const listProps = { disabledIds, suggested, suggestedTitle, hiddenIds }
   const [creating, setCreating] = useState(false)
   const [selected, setSelected] = useState<string[]>([])
 
@@ -46,15 +56,17 @@ export function ExercisePickerSheet(props: ExercisePickerSheetProps) {
       <Button block disabled={selected.length === 0} onClick={() => props.onPickMany(selected)}>
         {selected.length === 0 ? 'Select exercises' : `Add ${selected.length} ${selected.length === 1 ? 'exercise' : 'exercises'}`}
       </Button>
-      <Button variant="ghost" size="sm" block icon={<Plus size={16} aria-hidden="true" />} onClick={() => setCreating(true)}>
-        Create custom exercise
-      </Button>
+      {allowCreate && (
+        <Button variant="ghost" size="sm" block icon={<Plus size={16} aria-hidden="true" />} onClick={() => setCreating(true)}>
+          Create custom exercise
+        </Button>
+      )}
     </div>
-  ) : (
+  ) : allowCreate ? (
     <Button variant="surface" block icon={<Plus size={18} aria-hidden="true" />} onClick={() => setCreating(true)}>
       Create custom exercise
     </Button>
-  )
+  ) : undefined
 
   return (
     <BottomSheet open={open} onClose={onClose} title={creating ? 'New exercise' : title} footer={footer}>
@@ -73,9 +85,9 @@ export function ExercisePickerSheet(props: ExercisePickerSheetProps) {
           }}
         />
       ) : props.multiple ? (
-        <ExerciseList selectedIds={selected} onToggle={(ex) => toggle(ex.id)} disabledIds={disabledIds} />
+        <ExerciseList selectedIds={selected} onToggle={(ex) => toggle(ex.id)} {...listProps} />
       ) : (
-        <ExerciseList onSelect={(ex) => props.onPick(ex.id)} disabledIds={disabledIds} />
+        <ExerciseList onSelect={(ex) => props.onPick(ex.id)} {...listProps} />
       )}
     </BottomSheet>
   )

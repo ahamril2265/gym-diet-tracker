@@ -4,9 +4,10 @@ import { useNavigate, useParams } from 'react-router'
 import { Button, ButtonLink, IconButton } from '../../components/Button'
 import { cx } from '../../components/cx'
 import { ScreenSkeleton } from '../../components/Skeleton'
+import { alternativesFor } from '../../db/seed/alternatives'
 import type { Settings, WorkoutSet } from '../../db/types'
 import { addExercise, DEFAULT_TARGET, deleteWorkout, finishWorkout, removeExercise, replaceExercise } from '../../db/workouts'
-import { useSettings } from '../../hooks/useAppData'
+import { useExerciseMap, useSettings } from '../../hooks/useAppData'
 import { useWakeLock } from '../../lib/feedback'
 import { formatTarget } from '../../lib/format'
 import { ElapsedClock } from './ElapsedClock'
@@ -57,6 +58,8 @@ function LiveWorkout({ data, settings, onFinished }: { data: WorkoutData; settin
   const [chosen, setChosen] = useState<string | null>(null)
   const [picker, setPicker] = useState<Picker>(null)
   const [finishOpen, setFinishOpen] = useState(false)
+  // The whole library, for an exercise's alternatives (the workout data only holds this session's exercises).
+  const library = useExerciseMap()
   useWakeLock(true)
 
   const setsByExercise = useMemo(() => {
@@ -151,13 +154,18 @@ function LiveWorkout({ data, settings, onFinished }: { data: WorkoutData; settin
 
       <ExercisePickerSheet
         open={picker?.mode === 'replace'}
-        title={picker?.mode === 'replace' ? `Replace ${exercises.get(picker.exerciseId)?.name ?? ''}` : ''}
+        title={picker?.mode === 'replace' ? `Swap ${exercises.get(picker.exerciseId)?.name ?? ''}` : ''}
         disabledIds={new Set(order)}
+        suggested={picker?.mode === 'replace' && library ? alternativesFor(picker.exerciseId, library) : undefined}
         onClose={() => setPicker(null)}
         onPick={(exId) => {
           const p = picker
           setPicker(null)
-          if (p?.mode === 'replace') void replaceExercise(workout.id, p.exerciseId, exId).then(() => setChosen(exId))
+          if (p?.mode !== 'replace') return
+          void replaceExercise(workout.id, p.exerciseId, exId).then((ok) => {
+            if (ok) setChosen(exId)
+            else window.alert(`${library?.get(exId)?.name ?? 'That exercise'} is already in this workout.`)
+          })
         }}
       />
       <ExercisePickerSheet
