@@ -18,6 +18,18 @@ export interface SplitTemplate {
   schedule: (string | null)[]
 }
 
+type ArmDayKey = 'upper' | 'lower' | 'push' | 'pull' | 'legs' | 'cond'
+
+// Declared before SPLIT_TEMPLATES: armBlock() reads it while the list is built.
+const ARM_DAY_NAMES: Record<ArmDayKey, string> = {
+  upper: 'Upper',
+  lower: 'Lower',
+  push: 'Push',
+  pull: 'Pull',
+  legs: 'Legs',
+  cond: 'Conditioning & Mobility',
+}
+
 export const SPLIT_TEMPLATES: SplitTemplate[] = [
   {
     id: 'ppl',
@@ -205,7 +217,168 @@ export const SPLIT_TEMPLATES: SplitTemplate[] = [
     ],
     schedule: [null, 'chest', 'back', 'shoulders', 'legs', 'arms', null],
   },
+  // ARM's 6-month cut: run A → B → C, then A → B → C again with heavier weights. One block per month.
+  armBlock('a', 'ARM Block A · Foundation', '6 days · months 1 & 4 · technique, 2–3 reps in reserve', {
+    upper: [
+      ['bench-press', 3, 6, 8],
+      ['lat-pulldown', 3, 8, 10],
+      ['db-shoulder-press', 3, 8, 10],
+      ['seated-cable-row', 3, 10, 12],
+      ['db-curl', 2, 10, 12],
+      ['tricep-pushdown', 2, 10, 12],
+      ['rower-sprint', 6, 20, 30],
+    ],
+    lower: [
+      ['back-squat', 3, 6, 8],
+      ['romanian-deadlift', 3, 8, 10],
+      ['leg-press', 3, 10, 12],
+      ['lying-leg-curl', 3, 10, 12],
+      ['standing-calf-raise', 3, 12, 15],
+      ['stairmaster', 1, 8, 10],
+    ],
+    push: [
+      ['incline-db-press', 3, 8, 10],
+      ['machine-chest-press', 3, 10, 12],
+      ['cable-fly', 3, 12, 15],
+      ['lateral-raise', 3, 12, 15],
+      ['overhead-tricep-extension', 3, 10, 12],
+      ['db-thruster', 4, 10, 12],
+    ],
+    pull: [
+      ['deadlift', 3, 4, 6],
+      ['chest-supported-row', 3, 8, 10],
+      ['lat-pulldown', 3, 10, 12],
+      ['face-pull', 3, 12, 15],
+      ['hammer-curl', 3, 10, 12],
+      ['incline-walk', 1, 10, 12],
+    ],
+    legs: [
+      ['hack-squat', 3, 8, 10],
+      ['bulgarian-split-squat', 3, 8, 10],
+      ['hip-thrust', 3, 8, 12],
+      ['seated-leg-curl', 3, 10, 12],
+      ['cable-crunch', 3, 12, 15],
+      ['db-swing', 5, 15, 15],
+    ],
+    cond: conditioning(['rower-steady', 1, 20, 25]),
+  }),
+  armBlock('b', 'ARM Block B · Strength', '6 days · months 2 & 5 · heavier, 1–2 reps in reserve', {
+    upper: [
+      ['bench-press', 4, 5, 7],
+      ['barbell-row', 3, 6, 8],
+      ['overhead-press', 3, 6, 8],
+      ['lat-pulldown', 3, 8, 10],
+      ['incline-db-curl', 2, 10, 12],
+      ['skull-crusher', 2, 10, 12],
+      ['rower-sprint', 8, 20, 20],
+    ],
+    lower: [
+      ['back-squat', 4, 5, 7],
+      ['romanian-deadlift', 3, 6, 8],
+      ['walking-lunge', 3, 10, 12],
+      ['leg-extension', 2, 12, 15],
+      ['seated-calf-raise', 3, 12, 15],
+      ['stairmaster', 1, 10, 12],
+    ],
+    push: [
+      ['incline-bench-press', 3, 6, 8],
+      ['db-bench-press', 3, 8, 10],
+      ['pec-deck', 3, 12, 15],
+      ['cable-lateral-raise', 3, 12, 15],
+      ['tricep-pushdown', 3, 10, 12],
+      ['mountain-climber', 6, 20, 30],
+    ],
+    pull: [
+      ['deadlift', 3, 3, 5],
+      ['t-bar-row', 3, 8, 10],
+      ['lat-pulldown', 3, 8, 10],
+      ['rear-delt-fly', 3, 12, 15],
+      ['barbell-curl', 3, 8, 10],
+      ['incline-walk', 1, 12, 12],
+    ],
+    legs: [
+      ['leg-press', 4, 8, 10],
+      ['reverse-lunge', 3, 8, 10],
+      ['hip-thrust', 3, 6, 10],
+      ['lying-leg-curl', 3, 10, 12],
+      ['pallof-press', 3, 10, 12],
+      ['db-swing', 6, 15, 15],
+    ],
+    cond: conditioning(['rower-steady', 1, 25, 30]),
+  }),
+  armBlock('c', 'ARM Block C · Sweat', '6 days · months 3 & 6 · higher reps, short rests, supersets', {
+    upper: [
+      ['db-bench-press', 3, 10, 12],
+      ['db-row', 3, 10, 12],
+      ['arnold-press', 3, 10, 12],
+      ['seated-cable-row', 3, 12, 15],
+      ['cable-curl', 3, 12, 15],
+      ['tricep-pushdown', 3, 12, 15],
+      ['rower-sprint', 8, 30, 30],
+    ],
+    lower: [
+      ['smith-squat', 3, 10, 12],
+      ['db-romanian-deadlift', 3, 10, 12],
+      ['leg-press', 3, 12, 15],
+      ['seated-leg-curl', 3, 12, 15],
+      ['standing-calf-raise', 3, 15, 20],
+      ['stairmaster', 1, 12, 15],
+    ],
+    push: [
+      ['smith-incline-press', 3, 10, 12],
+      ['machine-chest-press', 3, 12, 15],
+      ['cable-fly', 3, 15, 20],
+      ['cable-lateral-raise', 3, 15, 20],
+      ['overhead-tricep-extension', 3, 12, 15],
+      ['db-thruster', 5, 10, 10],
+    ],
+    pull: [
+      ['deadlift', 3, 5, 5],
+      ['lat-pulldown', 3, 10, 12],
+      ['chest-supported-row', 3, 10, 12],
+      ['face-pull', 3, 15, 20],
+      ['hammer-curl', 3, 12, 15],
+      ['mountain-climber', 6, 30, 30],
+    ],
+    legs: [
+      ['hack-squat', 3, 10, 12],
+      ['walking-lunge', 3, 12, 14],
+      ['back-extension', 3, 12, 15],
+      ['leg-extension', 3, 15, 15],
+      ['lying-leg-curl', 3, 12, 15],
+      ['dead-bug', 3, 10, 12],
+      ['db-swing', 6, 20, 20],
+    ],
+    cond: conditioning(['stairmaster', 1, 20, 25]),
+  }),
 ]
+
+/** An ARM block: six days (Sun rest, Mon upper … Sat conditioning), named "Upper A", "Lower A"… for block `a`. */
+function armBlock(block: 'a' | 'b' | 'c', name: string, blurb: string, days: Record<ArmDayKey, Ex[]>): SplitTemplate {
+  const keys = Object.keys(ARM_DAY_NAMES) as ArmDayKey[]
+  return {
+    id: `arm-block-${block}`,
+    name,
+    blurb,
+    days: keys.map((key) => ({ key, name: `${ARM_DAY_NAMES[key]} ${block.toUpperCase()}`, exercises: days[key] })),
+    schedule: [null, 'upper', 'lower', 'push', 'pull', 'legs', 'cond'],
+  }
+}
+
+/** The conditioning & mobility day shared by every block; only its steady cardio piece changes. */
+function conditioning(steadyCardio: Ex): Ex[] {
+  return [
+    ['cat-cow', 1, 10, 10],
+    ['worlds-greatest-stretch', 2, 5, 5],
+    ['hip-90-90', 2, 6, 8],
+    ['thoracic-rotation', 2, 8, 10],
+    ['couch-stretch', 2, 30, 45],
+    ['deep-squat-hold', 3, 30, 45],
+    steadyCardio,
+    ['dead-hang', 3, 20, 30],
+    ['plank', 3, 30, 45],
+  ]
+}
 
 /** Turns a template into fresh `Split` + `SplitDay` rows with new ids. */
 export function instantiateTemplate(template: SplitTemplate, now = Date.now()): { split: Split; days: SplitDay[] } {

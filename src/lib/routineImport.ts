@@ -8,7 +8,7 @@ import type { Equipment, Exercise, Muscle, PlanMode } from '../db/types'
 
 export const IMPORT_FORMAT = 'gym-diet-tracker/routines@1'
 
-const MUSCLES: Muscle[] = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'forearms', 'traps', 'quads', 'hamstrings', 'glutes', 'calves', 'abs']
+const MUSCLES: Muscle[] = ['chest', 'back', 'shoulders', 'biceps', 'triceps', 'forearms', 'traps', 'quads', 'hamstrings', 'glutes', 'calves', 'abs', 'cardio', 'mobility']
 const EQUIPMENT: Equipment[] = ['barbell', 'dumbbell', 'machine', 'cable', 'bodyweight', 'ez-bar', 'kettlebell', 'smith', 'band']
 const DAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const
 

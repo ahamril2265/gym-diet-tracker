@@ -1,3 +1,4 @@
+import { NON_MUSCLE_GROUPS } from '../../db/seed/exercises'
 import type { BodyWeight, Exercise, FoodLog, ISODate, MacroTargets, Muscle, Workout, WorkoutSet } from '../../db/types'
 import { addDays, fromISODate } from '../date'
 import { detectPRs, emptyBests, epley1RM, isCountedSet, volume, withSets, type Bests, type PRKind } from './strength'
@@ -167,7 +168,7 @@ export function exercisesByFrequency(workouts: Workout[], sets: WorkoutSet[]): {
 
 export const SET_TARGET = { min: 10, max: 20 } as const
 
-/** Ticked working sets per primary muscle, between two dates (inclusive). */
+/** Ticked working sets per primary muscle, between two dates (inclusive). Cardio and mobility aren't counted. */
 export function setsPerMuscle(
   workouts: Workout[],
   sets: WorkoutSet[],
@@ -180,7 +181,7 @@ export function setsPerMuscle(
   for (const s of sets) {
     if (!ids.has(s.workoutId) || !isCountedSet(s)) continue
     const m = exercises.get(s.exerciseId)?.muscle
-    if (m) out[m] = (out[m] ?? 0) + 1
+    if (m && !NON_MUSCLE_GROUPS.has(m)) out[m] = (out[m] ?? 0) + 1
   }
   return out
 }

@@ -11,6 +11,22 @@ afterEach(async () => {
 })
 
 describe('initDb', () => {
+  it('adds exercises from a newer seed version to an existing install, keeping edits', async () => {
+    db = createDb('test-init-upgrade')
+    await initDb(db)
+    // An install from seed version 1: without the version-2 exercises, and with a user edit.
+    await db.exercises.bulkDelete(['smith-squat', 'rower-sprint', 'cat-cow'])
+    await db.exercises.update('bench-press', { name: 'Flat Bench' })
+    const settings = (await db.settings.get('app'))!
+    await db.settings.put({ ...settings, seedVersions: { ...settings.seedVersions, exercises: 1 } })
+
+    await initDb(db)
+    expect(await db.exercises.get('rower-sprint')).toMatchObject({ muscle: 'cardio', custom: false })
+    expect(await db.exercises.get('cat-cow')).toMatchObject({ muscle: 'mobility' })
+    expect(await db.exercises.count()).toBe(SEED_EXERCISES.length)
+    expect((await db.exercises.get('bench-press'))?.name).toBe('Flat Bench')
+  })
+
   it('creates default settings and seeds the exercise library once', async () => {
     db = createDb('test-init')
     const settings = await initDb(db)

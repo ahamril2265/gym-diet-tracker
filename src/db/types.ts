@@ -78,6 +78,10 @@ export type Muscle =
   | 'glutes'
   | 'calves'
   | 'abs'
+  /** Not a muscle: conditioning work. Logged with reps = seconds or minutes, as the exercise name says, and kg left empty. */
+  | 'cardio'
+  /** Not a muscle: mobility drills and holds. Logged with reps = seconds or minutes, as the exercise name says, and kg left empty. */
+  | 'mobility'
 
 export type Equipment =
   | 'barbell'

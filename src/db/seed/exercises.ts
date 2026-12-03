@@ -1,7 +1,7 @@
 import type { Equipment, Exercise, Muscle } from '../types'
 
 /** Bump when this list changes; new ids are added on next launch without touching user edits. */
-export const EXERCISE_SEED_VERSION = 1
+export const EXERCISE_SEED_VERSION = 2
 
 type Row = [id: string, name: string, muscle: Muscle, equipment: Equipment, isCompound: boolean]
 
@@ -79,6 +79,31 @@ const rows: Row[] = [
   ['db-shrug', 'Dumbbell Shrug', 'traps', 'dumbbell', false],
   ['wrist-curl', 'Wrist Curl', 'forearms', 'dumbbell', false],
   ['farmers-carry', "Farmer's Carry", 'forearms', 'dumbbell', true],
+  // Added in seed version 2 (ARM's 6-month cut blocks)
+  ['smith-incline-press', 'Smith Incline Press', 'chest', 'smith', true],
+  ['machine-shoulder-press', 'Machine Shoulder Press', 'shoulders', 'machine', true],
+  ['smith-squat', 'Smith Squat', 'quads', 'smith', true],
+  ['db-romanian-deadlift', 'Dumbbell Romanian Deadlift', 'hamstrings', 'dumbbell', true],
+  ['reverse-lunge', 'Reverse Lunge', 'quads', 'dumbbell', true],
+  ['back-extension', 'Back Extension', 'hamstrings', 'bodyweight', false],
+  ['pallof-press', 'Pallof Press', 'abs', 'cable', false],
+  ['dead-bug', 'Dead Bug', 'abs', 'bodyweight', false],
+  ['band-pull-apart', 'Band Pull-apart', 'shoulders', 'band', false],
+  // Cardio and mobility: reps are seconds or minutes, as the name says; kg stays empty.
+  ['rower-sprint', 'Rower Sprint (seconds)', 'cardio', 'machine', false],
+  ['rower-steady', 'Rower Steady (minutes)', 'cardio', 'machine', false],
+  ['stairmaster', 'Stairmaster (minutes)', 'cardio', 'machine', false],
+  ['incline-walk', 'Incline Treadmill Walk (minutes)', 'cardio', 'machine', false],
+  ['db-thruster', 'Dumbbell Thruster', 'cardio', 'dumbbell', true],
+  ['mountain-climber', 'Mountain Climber (seconds)', 'cardio', 'bodyweight', false],
+  ['db-swing', 'Dumbbell Swing', 'cardio', 'dumbbell', true],
+  ['worlds-greatest-stretch', "World's Greatest Stretch (per side)", 'mobility', 'bodyweight', false],
+  ['hip-90-90', 'Hip 90/90 Switch', 'mobility', 'bodyweight', false],
+  ['thoracic-rotation', 'Thoracic Rotation (per side)', 'mobility', 'bodyweight', false],
+  ['couch-stretch', 'Couch Stretch (seconds per side)', 'mobility', 'bodyweight', false],
+  ['deep-squat-hold', 'Deep Squat Hold (seconds)', 'mobility', 'bodyweight', false],
+  ['dead-hang', 'Dead Hang (seconds)', 'mobility', 'bodyweight', false],
+  ['cat-cow', 'Cat-Cow', 'mobility', 'bodyweight', false],
 ]
 
 export const SEED_EXERCISES: Exercise[] = rows.map(([id, name, muscle, equipment, isCompound]) => ({
@@ -103,7 +128,12 @@ export const MUSCLE_LABEL: Record<Muscle, string> = {
   glutes: 'Glutes',
   calves: 'Calves',
   abs: 'Abs',
+  cardio: 'Cardio',
+  mobility: 'Mobility',
 }
+
+/** Groups that aren't muscles: left out of weekly muscle sets and routine names. */
+export const NON_MUSCLE_GROUPS: ReadonlySet<Muscle> = new Set<Muscle>(['cardio', 'mobility'])
 
 export const EQUIPMENT_LABEL: Record<Equipment, string> = {
   barbell: 'Barbell',
