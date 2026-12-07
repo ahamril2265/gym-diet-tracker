@@ -3,7 +3,7 @@ import { bestsOf, planSets, type Bests } from '../lib/calc/strength'
 import { toISODate } from '../lib/date'
 import { uid } from '../lib/id'
 import { db } from './db'
-import type { Workout, WorkoutSet } from './types'
+import type { ISODate, Workout, WorkoutSet } from './types'
 
 export const DEFAULT_TARGET = { sets: 3, repMin: 8, repMax: 12 } as const
 
@@ -207,6 +207,27 @@ export async function updateSet(id: string, patch: Partial<Pick<WorkoutSet, 'kg'
 
 export async function deleteSet(id: string) {
   await db.sets.delete(id)
+}
+
+export interface PreviousNote {
+  note: string
+  date: ISODate
+  /** The workout it was written in (e.g. "Pull A"). */
+  workoutName: string
+}
+
+/**
+ * The latest note written for an exercise in any workout before this one (any routine), so it can be shown the
+ * next time. Workouts without a note for it are skipped.
+ */
+export async function previousNoteFor(exerciseId: string, workout: Pick<Workout, 'id' | 'startedAt'>): Promise<PreviousNote | null> {
+  const w = await db.workouts
+    .where('startedAt')
+    .below(workout.startedAt)
+    .reverse()
+    .filter((x) => x.id !== workout.id && Boolean(x.exerciseNotes[exerciseId]?.trim()))
+    .first()
+  return w ? { note: w.exerciseNotes[exerciseId]!.trim(), date: w.date, workoutName: w.name } : null
 }
 
 export async function setExerciseNote(workoutId: string, exerciseId: string, note: string) {

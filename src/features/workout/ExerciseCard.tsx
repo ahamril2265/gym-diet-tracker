@@ -1,14 +1,15 @@
-import { ArrowLeftRight, ArrowRight, Check, NotebookPen, Plus, Trash } from 'lucide-react'
+import { ArrowLeftRight, ArrowRight, Check, CopyPlus, NotebookPen, Plus, Trash } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { BottomSheet } from '../../components/BottomSheet'
 import { Button, IconButton } from '../../components/Button'
 import { cx } from '../../components/cx'
 import { EQUIPMENT_LABEL, MUSCLE_LABEL } from '../../db/seed/exercises'
 import type { Exercise, WeightUnit, WorkoutSet } from '../../db/types'
-import { addSet, deleteSet, setExerciseNote, updateSet } from '../../db/workouts'
+import { addSet, deleteSet, setExerciseNote, updateSet, type PreviousNote } from '../../db/workouts'
+import { fromISODate } from '../../lib/date'
 import { detectPRs, matchPrevious, type Bests } from '../../lib/calc/strength'
 import { haptic, unlockAudio } from '../../lib/feedback'
-import { formatSet, formatTarget, formatWeightValue } from '../../lib/format'
+import { formatSet, formatShortDate, formatTarget, formatWeightValue } from '../../lib/format'
 import { restTimer } from '../../lib/restTimer'
 import { weightToKg } from '../../lib/units'
 import { SetValueInput } from './SetValueInput'
@@ -26,15 +27,20 @@ export interface ExerciseCardProps {
   unit: WeightUnit
   restSec: number
   note: string
+  /** Last note for this exercise from an earlier workout. */
+  previousNote: PreviousNote | null
+  /** Called when an unsaved note was saved automatically (leaving the exercise or closing notes). */
+  onNoteAutoSaved?: () => void
   onNext?: () => void
   onReplace: () => void
   onRemove: () => void
 }
 
 export function ExerciseCard(props: ExerciseCardProps) {
-  const { workoutId, exercise, sets, previous, bests, target, unit, restSec, note, onNext, onReplace, onRemove } = props
+  const { workoutId, exercise, sets, previous, bests, target, unit, restSec, note, previousNote, onNoteAutoSaved, onNext, onReplace, onRemove } = props
   const [optionsFor, setOptionsFor] = useState<WorkoutSet | null>(null)
-  const [notesOpen, setNotesOpen] = useState(note !== '')
+  // Open when there's a note from today or from last time, so last time's note is seen.
+  const [notesOpen, setNotesOpen] = useState(note !== '' || previousNote !== null)
   const [needsReps, setNeedsReps] = useState<string | null>(null)
   const repsRefs = useRef(new Map<string, HTMLInputElement>())
 
@@ -209,7 +215,7 @@ export function ExerciseCard(props: ExerciseCardProps) {
         </p>
       )}
 
-      {notesOpen && <ExerciseNotes workoutId={workoutId} exerciseId={exercise.id} note={note} />}
+      {notesOpen && <ExerciseNotes workoutId={workoutId} exerciseId={exercise.id} note={note} previous={previousNote} onAutoSaved={onNoteAutoSaved} />}
 
       <div className="mt-3 flex gap-2">
         <Button variant="surface" size="sm" icon={<Plus size={16} aria-hidden="true" />} onClick={() => void addSet(workoutId, exercise.id)}>
@@ -219,10 +225,12 @@ export function ExerciseCard(props: ExerciseCardProps) {
           variant={notesOpen ? 'surface' : 'ghost'}
           size="sm"
           aria-expanded={notesOpen}
+          aria-label={previousNote && !notesOpen ? 'Notes (you left a note last time)' : undefined}
           icon={<NotebookPen size={16} aria-hidden="true" />}
           onClick={() => setNotesOpen((o) => !o)}
         >
           Notes
+          {previousNote && !notesOpen && <span className="ml-0.5 h-2 w-2 rounded-full bg-accent" aria-hidden="true" />}
         </Button>
         {allDone && onNext && (
           <Button size="sm" className="ml-auto" onClick={onNext}>
@@ -263,34 +271,115 @@ export function ExerciseCard(props: ExerciseCardProps) {
   )
 }
 
-function ExerciseNotes({ workoutId, exerciseId, note }: { workoutId: string; exerciseId: string; note: string }) {
-  const [text, setText] = useState(note)
-  const latest = useRef(text)
-  latest.current = text
+const savedTime = (at: number) => new Date(at).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
 
-  // Save shortly after typing stops, and on close.
+/**
+ * This session's note for the exercise, with last time's note above it. Saved with the Save button; as a safety net
+ * an unsaved note is also saved when you leave the exercise, close notes or the app goes to the background
+ * (`onAutoSaved` tells the screen so it can say so).
+ */
+function ExerciseNotes({
+  workoutId,
+  exerciseId,
+  note,
+  previous,
+  onAutoSaved,
+}: {
+  workoutId: string
+  exerciseId: string
+  note: string
+  previous: PreviousNote | null
+  onAutoSaved?: () => void
+}) {
+  const [text, setText] = useState(note)
+  const [saved, setSaved] = useState(note)
+  const [savedAt, setSavedAt] = useState<number | null>(null)
+  const [saving, setSaving] = useState(false)
+  const dirty = text.trim() !== saved.trim()
+
+  const latest = useRef({ text, saved })
+  latest.current = { text, saved }
+
+  const save = async () => {
+    setSaving(true)
+    try {
+      await setExerciseNote(workoutId, exerciseId, text.trim())
+      setSaved(text.trim())
+      setText(text.trim())
+      setSavedAt(Date.now())
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // Safety net: never lose a note that wasn't saved with the button.
   useEffect(() => {
-    if (text === note) return
-    const t = window.setTimeout(() => void setExerciseNote(workoutId, exerciseId, text), 600)
-    return () => window.clearTimeout(t)
-  }, [text, note, workoutId, exerciseId])
-  useEffect(
-    () => () => {
-      void setExerciseNote(workoutId, exerciseId, latest.current)
-    },
-    [workoutId, exerciseId],
-  )
+    const flush = () => {
+      const { text: t, saved: s } = latest.current
+      if (t.trim() === s.trim()) return false
+      void setExerciseNote(workoutId, exerciseId, t.trim())
+      latest.current = { text: t, saved: t }
+      return true
+    }
+    const onHide = () => {
+      if (document.visibilityState === 'hidden' && flush()) setSaved(latest.current.text)
+    }
+    document.addEventListener('visibilitychange', onHide)
+    return () => {
+      document.removeEventListener('visibilitychange', onHide)
+      if (flush()) onAutoSaved?.()
+    }
+  }, [workoutId, exerciseId, onAutoSaved])
 
   return (
-    <label className="mt-3 block">
-      <span className="sr-only">Notes for this exercise</span>
-      <textarea
-        className="input h-20 resize-none py-2 text-[15px] font-medium"
-        placeholder="Seat height, grip, how it felt…"
-        maxLength={500}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-      />
-    </label>
+    <div className="mt-3 flex flex-col gap-2">
+      {previous && (
+        <div className="rounded-btn-sm border border-border bg-surface-2 p-3">
+          <p className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-muted">
+            Last time · {formatShortDate(fromISODate(previous.date))} · {previous.workoutName}
+          </p>
+          <p className="mt-1 whitespace-pre-wrap text-[14px]">{previous.note}</p>
+          {text.trim() !== previous.note && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-ml-2 mt-1"
+              icon={<CopyPlus size={16} aria-hidden="true" />}
+              onClick={() => setText((t) => (t.trim() ? `${t.trim()}\n${previous.note}` : previous.note))}
+            >
+              Use again
+            </Button>
+          )}
+        </div>
+      )}
+      <label className="block">
+        <span className="sr-only">Notes for this exercise today</span>
+        <textarea
+          className="input h-20 resize-none py-2 text-[15px] font-medium"
+          placeholder={previous ? 'Today’s note…' : 'Seat height, grip, how it felt…'}
+          maxLength={500}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+      </label>
+      <div className="flex items-center justify-between gap-3">
+        <p role="status" className={cx('flex items-center gap-1 text-[13px] font-bold', dirty ? 'text-flame' : 'text-faint')}>
+          {dirty ? (
+            'Not saved yet'
+          ) : savedAt ? (
+            <>
+              <Check size={14} aria-hidden="true" /> Saved {savedTime(savedAt)}
+            </>
+          ) : saved ? (
+            <>
+              <Check size={14} aria-hidden="true" /> Saved
+            </>
+          ) : null}
+        </p>
+        <Button size="sm" variant={dirty ? 'accent' : 'surface'} disabled={!dirty || saving} onClick={() => void save()}>
+          {saving ? 'Saving…' : 'Save note'}
+        </Button>
+      </div>
+    </div>
   )
 }

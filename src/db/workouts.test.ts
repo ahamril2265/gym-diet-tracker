@@ -9,9 +9,11 @@ import {
   finishWorkout,
   getActiveWorkout,
   historyBestsFor,
+  previousNoteFor,
   previousSetsFor,
   removeExercise,
   replaceExercise,
+  setExerciseNote,
   startWorkout,
   updateSet,
 } from './workouts'
@@ -43,6 +45,38 @@ beforeEach(async () => {
   await Promise.all(db.tables.map((t) => t.clear()))
   await initDb(db)
   await db.splitDays.put(day)
+})
+
+describe('previousNoteFor', () => {
+  it('finds the latest earlier note for the exercise, from any routine, skipping workouts without one', async () => {
+    const at = (d: number) => new Date(2026, 11, d, 18, 0)
+    const w1 = await startWorkout('day-push', at(1))
+    await setExerciseNote(w1, 'bench-press', '  Widen grip  ')
+    await finishWorkout(w1)
+    const w2 = await startWorkout(null, at(3)) // a different routine
+    await addExercise(w2, 'bench-press')
+    await setExerciseNote(w2, 'bench-press', 'Left shoulder tight on set 3')
+    await finishWorkout(w2)
+    const w3 = await startWorkout('day-push', at(5)) // no note this time
+    await finishWorkout(w3)
+
+    const now = (await db.workouts.get(await startWorkout('day-push', at(7))))!
+    expect(await previousNoteFor('bench-press', now)).toEqual({ note: 'Left shoulder tight on set 3', date: '2026-12-03', workoutName: 'Workout' })
+    expect(await previousNoteFor('lateral-raise', now)).toBeNull()
+
+    // Today's own note never counts as "last time".
+    await setExerciseNote(now.id, 'bench-press', 'today')
+    expect((await previousNoteFor('bench-press', now))?.note).toBe('Left shoulder tight on set 3')
+    // Notes before the first workout aren't found from it.
+    expect(await previousNoteFor('bench-press', (await db.workouts.get(w1))!)).toBeNull()
+  })
+
+  it('clearing a note removes it', async () => {
+    const id = await startWorkout('day-push')
+    await setExerciseNote(id, 'bench-press', 'x')
+    await setExerciseNote(id, 'bench-press', '   ')
+    expect((await db.workouts.get(id))!.exerciseNotes).toEqual({})
+  })
 })
 
 describe('replaceExercise (swap)', () => {

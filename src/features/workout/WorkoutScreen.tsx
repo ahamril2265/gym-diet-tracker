@@ -1,9 +1,10 @@
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { Button, ButtonLink, IconButton } from '../../components/Button'
 import { cx } from '../../components/cx'
 import { ScreenSkeleton } from '../../components/Skeleton'
+import { Toast } from '../../components/Toast'
 import { alternativesFor } from '../../db/seed/alternatives'
 import type { Settings, WorkoutSet } from '../../db/types'
 import { addExercise, DEFAULT_TARGET, deleteWorkout, finishWorkout, removeExercise, replaceExercise } from '../../db/workouts'
@@ -60,6 +61,9 @@ function LiveWorkout({ data, settings, onFinished }: { data: WorkoutData; settin
   const [finishOpen, setFinishOpen] = useState(false)
   // The whole library, for an exercise's alternatives (the workout data only holds this session's exercises).
   const library = useExerciseMap()
+  const [toast, setToast] = useState<string | null>(null)
+  const dismissToast = useCallback(() => setToast(null), [])
+  const noteAutoSaved = useCallback(() => setToast('Note saved'), [])
   useWakeLock(true)
 
   const setsByExercise = useMemo(() => {
@@ -124,6 +128,8 @@ function LiveWorkout({ data, settings, onFinished }: { data: WorkoutData; settin
             unit={settings.weightUnit}
             restSec={currentEx.isCompound ? settings.restCompoundSec : settings.restAccessorySec}
             note={workout.exerciseNotes[current] ?? ''}
+            previousNote={data.previousNotes[current] ?? null}
+            onNoteAutoSaved={noteAutoSaved}
             onNext={nextAfterCurrent ? () => jumpTo(nextAfterCurrent) : undefined}
             onReplace={() => setPicker({ mode: 'replace', exerciseId: current })}
             onRemove={() => void removeExercise(workout.id, current)}
@@ -180,6 +186,8 @@ function LiveWorkout({ data, settings, onFinished }: { data: WorkoutData; settin
           if (ids[0]) jumpTo(ids[0])
         }}
       />
+
+      <Toast message={toast} onDismiss={dismissToast} durationMs={2500} />
 
       <FinishSheet
         open={finishOpen}
