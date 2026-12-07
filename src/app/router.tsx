@@ -87,6 +87,7 @@ export const router = createBrowserRouter([
             children: [
               { path: 'workout/:id', lazy: screen(() => import('../features/workout/WorkoutScreen')) },
               { path: 'eat/add', lazy: screen(() => import('../features/eat/AddFoodScreen')) },
+              { path: 'eat/import', lazy: screen(() => import('../features/eat/FoodImportScreen')) },
               { path: 'scan/meal', lazy: screen(() => import('../features/scan/ScanScreen')) },
               { path: 'scan/barcode', lazy: screen(() => import('../features/scan/ScanScreen')) },
             ],
