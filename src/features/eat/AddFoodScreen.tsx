@@ -1,9 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Check, ChevronLeft, ChevronRight, Plus, Search, Sparkles, Zap } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Plus, Search, Zap } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { BottomSheet } from '../../components/BottomSheet'
-import { Button, ButtonLink, IconButton } from '../../components/Button'
+import { Button, IconButton } from '../../components/Button'
 import { Chip } from '../../components/Chip'
 import { Skeleton } from '../../components/Skeleton'
 import { db } from '../../db/db'
@@ -111,14 +111,6 @@ export default function AddFoodScreen() {
               <Button variant="surface" icon={<Zap size={18} aria-hidden="true" />} onClick={() => setQuickAdd(true)}>
                 Quick add
               </Button>
-              <ButtonLink
-                to={`/eat/import?meal=${meal}&d=${date}`}
-                variant="surface"
-                className="col-span-2"
-                icon={<Sparkles size={18} aria-hidden="true" />}
-              >
-                Import with AI
-              </ButtonLink>
             </div>
             {recents.length > 0 && <FoodList title="Recent" foods={recents} onPick={(f) => setPickedId(f.id)} />}
             <FoodList title={`All foods (${foods.length})`} foods={foods} onPick={(f) => setPickedId(f.id)} />

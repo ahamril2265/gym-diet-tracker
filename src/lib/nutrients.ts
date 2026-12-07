@@ -137,6 +137,36 @@ export function formatNutrient(key: NutrientKey, value: number): string {
   return `${nutrientNumber(key, value)} ${NUTRIENT_INFO[key].unit}`
 }
 
+/** Nutrient names an AI might write, lowercased with non-letters removed. */
+const NUTRIENT_ALIASES: Record<string, NutrientKey> = {
+  fiber: 'fiber',
+  fibre: 'fiber',
+  dietaryfiber: 'fiber',
+  dietaryfibre: 'fiber',
+  sugar: 'sugar',
+  sugars: 'sugar',
+  totalsugars: 'sugar',
+  addedsugar: 'sugar',
+  addedsugars: 'sugar',
+  satfat: 'satFat',
+  saturatedfat: 'satFat',
+  saturatedfats: 'satFat',
+  sodium: 'sodium',
+  cholesterol: 'cholesterol',
+  potassium: 'potassium',
+  calcium: 'calcium',
+  iron: 'iron',
+  vitaminc: 'vitaminC',
+  vitc: 'vitaminC',
+  vitamind: 'vitaminD',
+  vitd: 'vitaminD',
+}
+
+/** "Fibre", "saturated_fat", "Vitamin C" → the nutrient's key; `undefined` for anything else. */
+export function nutrientKeyFromName(name: string): NutrientKey | undefined {
+  return NUTRIENT_ALIASES[name.toLowerCase().replace(/[^a-z]/g, '')]
+}
+
 /** Keeps only known keys with sensible numbers; `undefined` when nothing is left. */
 export function cleanNutrients(n: Nutrients | undefined): Nutrients | undefined {
   if (!n) return undefined
