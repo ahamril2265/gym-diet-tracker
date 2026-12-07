@@ -1,10 +1,10 @@
-import { Pencil, RotateCcw } from 'lucide-react'
+import { Pencil, RotateCcw, Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '../../components/Button'
 import { Chip } from '../../components/Chip'
 import { Field } from '../../components/Field'
 import { setTargetsOverride } from '../../db/actions'
-import type { MacroTargets } from '../../db/types'
+import type { MacroTargets, TargetsOrigin } from '../../db/types'
 import type { TargetsInfo } from '../../hooks/useAppData'
 import { kcalFromMacros } from '../../lib/calc/targets'
 import { TargetTiles } from './TargetTiles'
@@ -25,7 +25,7 @@ const toDraft = (t: MacroTargets): Draft => ({
   fat: String(t.fat),
 })
 
-export function TargetsCard({ info }: { info: TargetsInfo }) {
+export function TargetsCard({ info, origin }: { info: TargetsInfo; origin?: TargetsOrigin | null }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState<Draft>(() => toDraft(info.targets))
   const [error, setError] = useState<string | null>(null)
@@ -57,7 +57,7 @@ export function TargetsCard({ info }: { info: TargetsInfo }) {
         <h2 id="targets-h" className="h-display text-[24px]">
           Daily targets
         </h2>
-        {info.isCustom ? <Chip tone="flame">Custom</Chip> : <Chip>Calculated</Chip>}
+        {info.isCustom ? <Chip tone="flame">{origin ? 'Custom · AI' : 'Custom'}</Chip> : <Chip>Calculated</Chip>}
       </div>
 
       {editing ? (
@@ -105,6 +105,15 @@ export function TargetsCard({ info }: { info: TargetsInfo }) {
           <div className="mt-4">
             <TargetTiles targets={info.targets} />
           </div>
+          {info.isCustom && origin && (
+            <div className="mt-3 rounded-btn-sm border border-border bg-surface-2 p-3 text-[13px]">
+              <p className="flex items-center gap-1.5 font-bold">
+                <Sparkles size={14} className="text-accent" aria-hidden="true" /> Set with AI on{' '}
+                {new Date(origin.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+              </p>
+              {origin.reason && <p className="mt-1 text-muted">“{origin.reason}”</p>}
+            </div>
+          )}
           {info.isCustom && (
             <p className="num mt-3 text-[13px] text-faint">
               Calculated: {info.calculated.kcal.toLocaleString('en-IN')} kcal · P {info.calculated.protein} · C{' '}
