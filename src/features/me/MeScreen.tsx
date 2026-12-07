@@ -1,4 +1,4 @@
-import { Bell, ChevronRight, DatabaseBackup, Dumbbell, Info, KeyRound, ShieldCheck, Target, Trophy, UserRound, Watch, type LucideIcon } from 'lucide-react'
+import { Bell, ChevronRight, DatabaseBackup, Dumbbell, Info, KeyRound, Leaf, ShieldCheck, Target, Trophy, UserRound, Watch, type LucideIcon } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { cx } from '../../components/cx'
@@ -9,6 +9,7 @@ import { useActiveSplit, useProfile, useSettings, useTargets } from '../../hooks
 import { cmToFeetInches, formatWeight } from '../../lib/units'
 import { HealthNote } from '../legal/HealthNote'
 import { isNativeApp } from '../../native/platform'
+import { DEFAULT_NUTRIENT_TRACKING, NUTRIENT_INFO, type NutrientTracking } from '../../lib/nutrients'
 import { useAchievements } from '../achievements/useAchievements'
 import { backupStale, readLastBackup } from './lastBackup'
 import { ACTIVITY_OPTIONS, GOAL_LABEL } from './profileDraft'
@@ -59,6 +60,7 @@ export default function MeScreen() {
           title="Targets"
           summary={`${GOAL_LABEL[profile.goal]} · ${targets.targets.kcal.toLocaleString('en-IN')} kcal · ${targets.targets.protein} g protein`}
         />
+        <MeRow to="/me/nutrients" icon={Leaf} title="Nutrients" summary={nutrientSummary(settings.nutrientTracking ?? DEFAULT_NUTRIENT_TRACKING)} />
         <MeRow to="/me/training" icon={Dumbbell} title="Training" summary={trainingSummary(active?.split.name, settings)} />
       </MeMenu>
 
@@ -122,6 +124,12 @@ function MeRow({ to, icon: Icon, title, summary, warn }: { to: string; icon: Luc
       </Link>
     </li>
   )
+}
+
+function nutrientSummary(t: NutrientTracking): string {
+  if (!t.tracked.length) return 'Macros only'
+  const names = t.tracked.map((k) => NUTRIENT_INFO[k].label)
+  return names.length > 3 ? `${names.slice(0, 3).join(', ')} +${names.length - 3}` : names.join(', ')
 }
 
 function formatHeight(cm: number, unit: LengthUnit): string {

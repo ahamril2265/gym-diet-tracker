@@ -9,9 +9,11 @@ import { Toast } from '../../components/Toast'
 import { db } from '../../db/db'
 import { copyMeal, deleteLog, restoreLog } from '../../db/food'
 import type { FoodLog, Meal } from '../../db/types'
-import { useTargets } from '../../hooks/useAppData'
+import { useProfile, useSettings, useTargets } from '../../hooks/useAppData'
 import { useDayLogs, useSelectedDate } from '../../hooks/useFoodData'
 import { MEAL_LABEL, MEALS, mealForTime, sumMacros } from '../../lib/calc/nutrition'
+import { DEFAULT_NUTRIENT_TRACKING } from '../../lib/nutrients'
+import { NutrientBars } from './NutrientBars'
 import { addDays, toISODate } from '../../lib/date'
 import { LogEditSheet } from './LogEditSheet'
 import { MealCard } from './MealCard'
@@ -20,6 +22,8 @@ import { DateStrip } from './DateStrip'
 export default function EatScreen() {
   const [date, setDate] = useSelectedDate()
   const targets = useTargets()
+  const settings = useSettings()
+  const profile = useProfile()
   const logs = useDayLogs(date)
   const prevDay = addDays(date, -1)
   const prevCounts = useLiveQuery(async () => {
@@ -98,6 +102,9 @@ export default function EatScreen() {
           <MacroBar macro="carbs" eaten={total.carbs} target={t.carbs} />
           <MacroBar macro="fat" eaten={total.fat} target={t.fat} />
         </div>
+        {settings && profile && (
+          <NutrientBars logs={logs} tracking={settings.nutrientTracking ?? DEFAULT_NUTRIENT_TRACKING} sex={profile.sex} />
+        )}
       </section>
 
       {MEALS.map((m) => (

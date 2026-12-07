@@ -5,12 +5,16 @@ import { Chip } from '../../components/Chip'
 import { cx } from '../../components/cx'
 import { Segmented } from '../../components/Segmented'
 import type { FoodSource, Macros, Meal, Serving } from '../../db/types'
+import { useSettings } from '../../hooks/useAppData'
 import { MEAL_LABEL, MEALS, formatQty, portionLabel, portionStep, scaleMacros, stepQuantity } from '../../lib/calc/nutrition'
+import { DEFAULT_NUTRIENT_TRACKING, formatNutrient, NUTRIENT_INFO, scaleNutrients, type Nutrients } from '../../lib/nutrients'
 
 export interface PortionFood {
   name: string
   brand?: string
   per100g: Macros
+  /** Extra nutrients per 100 g, where known. */
+  nutrients?: Nutrients
   servings: Serving[]
   approximate?: boolean
   source?: FoodSource
@@ -19,6 +23,8 @@ export interface PortionFood {
 export interface PortionResult {
   grams: number
   macros: Macros
+  /** For the portion; only the nutrients the food has values for. */
+  nutrients?: Nutrients
   portionLabel: string
   serving: { label: string; grams: number; qty: number }
   meal: Meal
@@ -61,6 +67,7 @@ export function PortionPicker({ food, initial, meal: initialMeal, submitLabel, o
   const [meal, setMeal] = useState<Meal>(initialMeal)
   const [busy, setBusy] = useState(false)
   const groupName = useId()
+  const settings = useSettings()
 
   const opt = options[idx] ?? GRAMS
   const isGrams = opt === GRAMS
@@ -68,6 +75,8 @@ export function PortionPicker({ food, initial, meal: initialMeal, submitLabel, o
   const valid = Number.isFinite(qty) && qty > 0 && qty <= (isGrams ? 5000 : 50)
   const grams = valid ? Math.round(opt.grams * qty * 10) / 10 : 0
   const macros = scaleMacros(food.per100g, grams)
+  const nutrients = scaleNutrients(food.nutrients, grams)
+  const tracked = (settings?.nutrientTracking ?? DEFAULT_NUTRIENT_TRACKING).tracked.filter((k) => nutrients?.[k] !== undefined)
   // Measures (katori, glass…) step by halves; countable things (roti, idli, egg…) by whole units.
   const step = isGrams ? 10 : portionStep(opt.label)
 
@@ -98,6 +107,7 @@ export function PortionPicker({ food, initial, meal: initialMeal, submitLabel, o
           await onSubmit({
             grams,
             macros,
+            ...(nutrients ? { nutrients } : {}),
             portionLabel: portionLabel(qty, opt.label),
             serving: { label: opt.label, grams: opt.grams, qty },
             meal,
@@ -188,6 +198,11 @@ export function PortionPicker({ food, initial, meal: initialMeal, submitLabel, o
           <MacroStat label="Carbs" value={macros.carbs} className="text-carbs" />
           <MacroStat label="Fat" value={macros.fat} className="text-fat" />
         </dl>
+        {tracked.length > 0 && (
+          <p className="num mt-2 text-[13px] font-semibold text-muted">
+            {tracked.map((k) => `${NUTRIENT_INFO[k].label} ${formatNutrient(k, nutrients![k]!)}`).join(' · ')}
+          </p>
+        )}
       </div>
 
       <Segmented

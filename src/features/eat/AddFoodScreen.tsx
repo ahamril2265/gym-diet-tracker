@@ -138,6 +138,7 @@ export default function AddFoodScreen() {
                 portionLabel: r.portionLabel,
                 grams: r.grams,
                 macros: r.macros,
+                ...(r.nutrients ? { nutrients: r.nutrients } : {}),
                 serving: r.serving,
               })
               recordAdded(`${r.portionLabel} ${picked.name}`, r.meal)

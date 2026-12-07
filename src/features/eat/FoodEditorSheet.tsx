@@ -5,7 +5,9 @@ import { Button, IconButton } from '../../components/Button'
 import { Field } from '../../components/Field'
 import { saveFood } from '../../db/food'
 import type { Food } from '../../db/types'
+import { useSettings } from '../../hooks/useAppData'
 import { kcalFromMacros } from '../../lib/calc/targets'
+import { cleanNutrients, DEFAULT_NUTRIENT_TRACKING, NUTRIENT_INFO, type NutrientKey, type Nutrients } from '../../lib/nutrients'
 
 interface Draft {
   name: string
@@ -14,10 +16,15 @@ interface Draft {
   protein: string
   carbs: string
   fat: string
+  /** Extra nutrients per 100 g, as typed ('' = unknown). */
+  nutrients: Partial<Record<NutrientKey, string>>
   servings: { label: string; grams: string }[]
 }
 
-export type FoodPrefill = Partial<Pick<Food, 'name' | 'brand' | 'per100g' | 'servings' | 'barcode' | 'imageUrl' | 'packQuantity'>>
+export type FoodPrefill = Partial<Pick<Food, 'name' | 'brand' | 'per100g' | 'nutrients' | 'servings' | 'barcode' | 'imageUrl' | 'packQuantity'>>
+
+const nutrientDraft = (n: Nutrients | undefined) =>
+  Object.fromEntries(Object.entries(n ?? {}).map(([k, v]) => [k, String(v)])) as Partial<Record<NutrientKey, string>>
 
 const toDraft = (food: Food | null, name: string, initial?: FoodPrefill): Draft => {
   const f = food || initial ? ({ ...food, ...initial } as Partial<Food>) : null
@@ -29,9 +36,19 @@ const toDraft = (food: Food | null, name: string, initial?: FoodPrefill): Draft 
         protein: String(f.per100g.protein),
         carbs: String(f.per100g.carbs),
         fat: String(f.per100g.fat),
+        nutrients: nutrientDraft(f.nutrients),
         servings: (f.servings ?? []).map((s) => ({ label: s.label, grams: String(s.grams) })),
       }
-    : { name: f?.name ?? name, brand: f?.brand ?? '', kcal: '', protein: '', carbs: '', fat: '', servings: [{ label: 'serving', grams: '' }] }
+    : {
+        name: f?.name ?? name,
+        brand: f?.brand ?? '',
+        kcal: '',
+        protein: '',
+        carbs: '',
+        fat: '',
+        nutrients: nutrientDraft(f?.nutrients),
+        servings: [{ label: 'serving', grams: '' }],
+      }
 }
 
 const num = (s: string) => (s.trim() === '' ? Number.NaN : Number(s.replace(',', '.')))
@@ -56,6 +73,8 @@ export interface FoodEditorSheetProps {
 export function FoodEditorSheet({ open, food, initialName = '', initial, note, noteAction, title, onClose, onSaved }: FoodEditorSheetProps) {
   const [draft, setDraft] = useState<Draft>(() => toDraft(food, initialName, initial))
   const [error, setError] = useState<string | null>(null)
+  const settings = useSettings()
+  const tracked = (settings?.nutrientTracking ?? DEFAULT_NUTRIENT_TRACKING).tracked
 
   useEffect(() => {
     if (open) {
@@ -90,11 +109,27 @@ export function FoodEditorSheet({ open, food, initialName = '', initial, note, n
     if (servings.some((s) => !s.label || !(s.grams > 0 && s.grams <= 2000))) {
       return setError('Each serving needs a name and a weight in grams')
     }
+    // Nutrients you don't track keep their stored values; tracked ones take what's typed ('' = unknown).
+    const nutrients: Nutrients = { ...food?.nutrients, ...initial?.nutrients }
+    for (const key of tracked) {
+      const text = draft.nutrients[key]?.trim() ?? ''
+      if (!text) {
+        delete nutrients[key]
+        continue
+      }
+      const v = num(text)
+      const info = NUTRIENT_INFO[key]
+      if (!Number.isFinite(v) || v < 0 || v > info.max100g) {
+        return setError(`${info.label} per 100 g must be between 0 and ${info.max100g.toLocaleString('en-IN')} ${info.unit}`)
+      }
+      nutrients[key] = v
+    }
     const id = await saveFood({
       id: food?.id,
       name,
       brand: draft.brand.trim() || undefined,
       per100g: { kcal: k, protein: p, carbs: c, fat: f },
+      nutrients: cleanNutrients(nutrients),
       servings,
       barcode: initial?.barcode ?? food?.barcode,
       imageUrl: initial?.imageUrl ?? food?.imageUrl,
@@ -142,6 +177,23 @@ export function FoodEditorSheet({ open, food, initialName = '', initial, note, n
             <p className={mismatch ? 'text-[13px] font-semibold text-flame' : 'num text-[13px] text-faint'}>
               Macros add up to {implied} kcal{mismatch ? ' — check the numbers' : ''}
             </p>
+          )}
+          {tracked.length > 0 && (
+            <div className="grid grid-cols-2 gap-3">
+              {tracked.map((key) => (
+                <Field key={key} label={`${NUTRIENT_INFO[key].label} (optional)`} suffix={NUTRIENT_INFO[key].unit}>
+                  {(fp) => (
+                    <input
+                      {...fp}
+                      className="input num pr-12"
+                      inputMode="decimal"
+                      value={draft.nutrients[key] ?? ''}
+                      onChange={(e) => set({ nutrients: { ...draft.nutrients, [key]: e.target.value } })}
+                    />
+                  )}
+                </Field>
+              ))}
+            </div>
           )}
         </fieldset>
 

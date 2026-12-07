@@ -15,6 +15,7 @@ import { LOW_CONFIDENCE } from '../../lib/ai/config'
 import { AiError } from '../../lib/ai/errors'
 import { normalizeBarcode } from '../../lib/barcode'
 import { MEAL_LABEL, MEALS, scaleMacros } from '../../lib/calc/nutrition'
+import { scaleNutrients, type Nutrients } from '../../lib/nutrients'
 import { haptic } from '../../lib/feedback'
 import { captureVideoFrame, compressImage, releasePickedPhoto } from '../../lib/image'
 import { lookupBarcode, OffError, offProductToFood } from '../../lib/off'
@@ -352,6 +353,7 @@ interface LogPortion {
   meal: Meal
   grams: number
   macros: ReturnType<typeof scaleMacros>
+  nutrients?: Nutrients
   portionLabel: string
   serving: { label: string; grams: number; qty: number }
 }
@@ -397,9 +399,11 @@ function ProductPanel({
   ]
 
   const toLog = (): LogPortion => {
-    if (chip === 'serving' && serving) return { meal, grams, macros, portionLabel: `1 ${serving.label}`, serving: { ...serving, qty: 1 } }
-    if (chip === 'double' && serving) return { meal, grams, macros, portionLabel: `2 ${serving.label}`, serving: { ...serving, qty: 2 } }
-    return { meal, grams, macros, portionLabel: `${Math.round(grams)} g`, serving: { label: 'g', grams: 1, qty: grams } }
+    const nutrients = scaleNutrients(food.nutrients, grams)
+    const base = { meal, grams, macros, ...(nutrients ? { nutrients } : {}) }
+    if (chip === 'serving' && serving) return { ...base, portionLabel: `1 ${serving.label}`, serving: { ...serving, qty: 1 } }
+    if (chip === 'double' && serving) return { ...base, portionLabel: `2 ${serving.label}`, serving: { ...serving, qty: 2 } }
+    return { ...base, portionLabel: `${Math.round(grams)} g`, serving: { label: 'g', grams: 1, qty: grams } }
   }
 
   const tag = food.source === 'off' ? 'Matched · Open Food Facts' : food.source === 'custom' ? 'Your saved product' : 'Saved food'

@@ -11,6 +11,15 @@ afterEach(async () => {
 })
 
 describe('initDb', () => {
+  it('gives an existing install the default nutrient tracking', async () => {
+    db = createDb('test-init-nutrients')
+    const first = await initDb(db)
+    const { nutrientTracking: _, ...older } = first
+    await db.settings.put(older as typeof first)
+    const settings = await initDb(db)
+    expect(settings.nutrientTracking).toEqual({ tracked: ['fiber', 'sugar', 'sodium'], targets: {} })
+  })
+
   it('adds exercises from a newer seed version to an existing install, keeping edits', async () => {
     db = createDb('test-init-upgrade')
     await initDb(db)

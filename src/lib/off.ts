@@ -1,4 +1,5 @@
 import type { Food, Macros, Serving } from '../db/types'
+import { NUTRIENT_INFO, type NutrientKey, type Nutrients } from './nutrients'
 
 /**
  * Open Food Facts product lookup (free, no key). Only the barcode is sent. Browsers can't set User-Agent,
@@ -44,8 +45,24 @@ export interface OffProduct {
   imageUrl?: string
   /** `null` when the product exists but has no usable nutrition table. */
   per100g: Macros | null
+  /** Extra nutrients per 100 g that the product lists. */
+  nutrients?: Nutrients
   serving: Serving | null
 }
+
+/** OFF nutriment keys (all given in grams per 100 g) and the factor to our unit. */
+const OFF_NUTRIENTS: [NutrientKey, string, number][] = [
+  ['fiber', 'fiber_100g', 1],
+  ['sugar', 'sugars_100g', 1],
+  ['satFat', 'saturated-fat_100g', 1],
+  ['sodium', 'sodium_100g', 1000],
+  ['cholesterol', 'cholesterol_100g', 1000],
+  ['potassium', 'potassium_100g', 1000],
+  ['calcium', 'calcium_100g', 1000],
+  ['iron', 'iron_100g', 1000],
+  ['vitaminC', 'vitamin-c_100g', 1000],
+  ['vitaminD', 'vitamin-d_100g', 1_000_000],
+]
 
 const num = (v: unknown): number | null => {
   const n = typeof v === 'string' ? Number(v) : typeof v === 'number' ? v : Number.NaN
@@ -74,6 +91,11 @@ export function mapOffProduct(barcode: string, raw: OffRaw): OffProduct | null {
       ? { label: shortServingLabel(p.serving_size), grams: r1(servingGrams) }
       : null
   const name = (p.product_name || p.product_name_en || '').trim()
+  const extras: Nutrients = {}
+  for (const [key, field, factor] of OFF_NUTRIENTS) {
+    const v = num(n[field])
+    if (v !== null && v * factor <= NUTRIENT_INFO[key].max100g) extras[key] = Math.round(v * factor * 100) / 100
+  }
   return {
     barcode,
     name: name || `Product ${barcode}`,
@@ -81,6 +103,7 @@ export function mapOffProduct(barcode: string, raw: OffRaw): OffProduct | null {
     packQuantity: p.quantity?.trim() || undefined,
     imageUrl: p.image_front_small_url || p.image_front_url || undefined,
     per100g,
+    ...(Object.keys(extras).length ? { nutrients: extras } : {}),
     serving,
   }
 }
@@ -99,6 +122,7 @@ export function offProductToFood(p: OffProduct): Omit<Food, 'id' | 'updatedAt'> 
     name: p.name,
     brand: p.brand,
     per100g: p.per100g,
+    ...(p.nutrients ? { nutrients: p.nutrients } : {}),
     servings: p.serving ? [p.serving] : [],
     source: 'off',
     barcode: p.barcode,

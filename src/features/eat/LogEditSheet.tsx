@@ -6,6 +6,7 @@ import { db } from '../../db/db'
 import { updateLog } from '../../db/food'
 import type { FoodLog } from '../../db/types'
 import { MEAL_LABEL, per100FromPortion } from '../../lib/calc/nutrition'
+import { per100NutrientsFromPortion } from '../../lib/nutrients'
 import { PortionPicker, type PortionFood } from './PortionPicker'
 import { QuickAddForm } from './QuickAddForm'
 
@@ -50,6 +51,7 @@ export function LogEditSheet({ log, onClose, onDelete }: { log: FoodLog | null; 
       const portionFood: PortionFood = food ?? {
         name: log.name,
         per100g: per100FromPortion(log.macros, log.grams),
+        nutrients: per100NutrientsFromPortion(log.nutrients, log.grams),
         servings: log.serving && log.serving.label !== 'g' ? [{ label: log.serving.label, grams: log.serving.grams }] : [],
         source: log.aiScan ? 'ai' : undefined,
       }
@@ -65,6 +67,7 @@ export function LogEditSheet({ log, onClose, onDelete }: { log: FoodLog | null; 
               meal: r.meal,
               grams: r.grams,
               macros: r.macros,
+              nutrients: r.nutrients,
               portionLabel: r.portionLabel,
               serving: r.serving,
             })

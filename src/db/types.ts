@@ -1,3 +1,5 @@
+import type { NutrientTracking, Nutrients } from '../lib/nutrients'
+
 /** Local calendar date, `YYYY-MM-DD`. Every day-based table is keyed/indexed by this. */
 export type ISODate = string
 
@@ -63,6 +65,8 @@ export interface Settings {
   }
   /** Bumped when a seed list changes so new built-in items get added on next launch. */
   seedVersions: Record<string, number>
+  /** Extra nutrients the user tracks (fibre, sodium…) and their own daily targets. */
+  nutrientTracking: NutrientTracking
 }
 
 export type Muscle =
@@ -185,6 +189,8 @@ export interface Food {
   name: string
   brand?: string
   per100g: Macros
+  /** Extra nutrients per 100 g, where known (a missing value is unknown, not zero). */
+  nutrients?: Nutrients
   servings: Serving[]
   source: FoodSource
   barcode?: string
@@ -212,6 +218,8 @@ export interface FoodLog {
   serving?: { label: string; grams: number; qty: number }
   /** Macros for this portion, frozen at log time. */
   macros: Macros
+  /** Extra nutrients for this portion, where the food had them; frozen at log time like macros. */
+  nutrients?: Nutrients
   aiScan?: boolean
   createdAt: number
 }

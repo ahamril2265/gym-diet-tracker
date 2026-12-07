@@ -1,3 +1,4 @@
+import { DEFAULT_NUTRIENT_TRACKING } from '../lib/nutrients'
 import type { Settings } from './types'
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -20,4 +21,5 @@ export const DEFAULT_SETTINGS: Settings = {
     water: { enabled: false, time: '11:00' },
   },
   seedVersions: {},
+  nutrientTracking: DEFAULT_NUTRIENT_TRACKING,
 }
