@@ -1,4 +1,5 @@
 import type { Equipment, Exercise, Muscle, PlanMode } from '../db/types'
+import { extractJson, isObject } from './aiJson'
 
 /*
  * Importing a training plan designed by an AI chat. The app hands the user a prompt (with the exact exercise
@@ -92,26 +93,7 @@ export interface ImportedPlan {
 
 export type ImportResult = { ok: true; plan: ImportedPlan } | { ok: false; errors: string[] }
 
-/** Finds the JSON object in an AI reply: inside a code block if there is one, else the outermost braces. */
-export function extractJson(text: string): unknown {
-  const cleaned = text.replace(/[“”]/g, '"').replace(/[‘’]/g, "'")
-  const candidates: string[] = []
-  for (const m of cleaned.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)) candidates.push(m[1]!)
-  const first = cleaned.indexOf('{')
-  const last = cleaned.lastIndexOf('}')
-  if (first !== -1 && last > first) candidates.push(cleaned.slice(first, last + 1))
-  let lastError: unknown
-  for (const c of candidates) {
-    for (const attempt of [c, c.replace(/,\s*([}\]])/g, '$1')]) {
-      try {
-        return JSON.parse(attempt.trim())
-      } catch (e) {
-        lastError = e
-      }
-    }
-  }
-  throw new Error(candidates.length ? `The routine data isn't valid JSON (${(lastError as Error).message}).` : 'No routine data found. Paste the AI’s whole reply, including the ```json block.')
-}
+export { extractJson }
 
 export function parseRoutineImport(text: string, library: Exercise[]): ImportResult {
   let raw: unknown
@@ -196,10 +178,6 @@ export function parseRoutineImport(text: string, library: Exercise[]): ImportRes
   if (errors.length) return { ok: false, errors }
   const planName = typeof obj.planName === 'string' && obj.planName.trim() ? obj.planName.trim().slice(0, 40) : 'Imported plan'
   return { ok: true, plan: { name: planName, mode, routines, warnings } }
-}
-
-function isObject(v: unknown): v is Record<string, unknown> {
-  return typeof v === 'object' && v !== null && !Array.isArray(v)
 }
 
 function wholeNumber(v: unknown): number | null {
