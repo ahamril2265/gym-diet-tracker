@@ -1,4 +1,5 @@
 import { toISODate } from '../lib/date'
+import { DEFAULT_NUTRIENT_TRACKING, type Nutrients } from '../lib/nutrients'
 import { db } from './db'
 import { instantiateTemplate, type SplitTemplate } from './seed/splitTemplates'
 import type { GoalMode, MacroTargets, Profile, Settings } from './types'
@@ -26,7 +27,7 @@ export async function completeOnboarding(
       await db.splitDays.bulkAdd(days)
       activeSplitId = split.id
     }
-    await db.settings.update('app', { onboarded: true, activeSplitId, targetsOverride: null, adultConfirmedAt: now, ...units })
+    await db.settings.update('app', { onboarded: true, activeSplitId, targetsOverride: null, targetsOrigin: null, adultConfirmedAt: now, ...units })
   })
 }
 
@@ -40,16 +41,33 @@ export async function updateProfile(patch: Partial<ProfileInput>): Promise<void>
   })
 }
 
-/** Switching goal mode drops any manual override so targets recompute everywhere. */
+/** Switching goal mode drops any manual or AI override so targets recompute everywhere. */
 export async function setGoalMode(goal: GoalMode): Promise<void> {
   await db.transaction('rw', db.profile, db.settings, async () => {
     await db.profile.update('me', { goal, updatedAt: Date.now() })
-    await db.settings.update('app', { targetsOverride: null })
+    await db.settings.update('app', { targetsOverride: null, targetsOrigin: null })
   })
 }
 
+/** Your own targets (or `null` for calculated ones). A manual change means they're no longer the AI's. */
 export async function setTargetsOverride(targets: MacroTargets | null): Promise<void> {
-  await db.settings.update('app', { targetsOverride: targets })
+  await db.settings.update('app', { targetsOverride: targets, targetsOrigin: null })
+}
+
+/**
+ * Applies targets from an AI answer: calories and macros, plus targets for the tracked nutrients it gave (others keep
+ * theirs). Remembers that they came from the AI, with its reason.
+ */
+export async function applyAiTargets(input: { targets: MacroTargets; nutrients: Nutrients; reason: string }, now = Date.now()): Promise<void> {
+  await db.transaction('rw', db.settings, async () => {
+    const settings = await db.settings.get('app')
+    const tracking = settings?.nutrientTracking ?? DEFAULT_NUTRIENT_TRACKING
+    await db.settings.update('app', {
+      targetsOverride: input.targets,
+      targetsOrigin: { by: 'ai', at: now, reason: input.reason },
+      nutrientTracking: { ...tracking, targets: { ...tracking.targets, ...input.nutrients } },
+    })
+  })
 }
 
 /** Logs (or replaces) a weigh-in; the newest weigh-in becomes the profile weight used for targets. */

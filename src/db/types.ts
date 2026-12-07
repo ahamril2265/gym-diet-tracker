@@ -33,6 +33,14 @@ export interface Profile {
   updatedAt: number
 }
 
+export interface TargetsOrigin {
+  by: 'ai'
+  /** When they were applied. */
+  at: number
+  /** The AI's short reason, shown with the targets. */
+  reason: string
+}
+
 export interface ReminderSetting {
   enabled: boolean
   /** `HH:mm`, local time */
@@ -45,6 +53,8 @@ export interface Settings {
   onboarded: boolean
   /** `null` means "use the calculated targets". */
   targetsOverride: MacroTargets | null
+  /** Set when the custom targets came from an AI answer (cleared by any manual change or reset). */
+  targetsOrigin: TargetsOrigin | null
   activeSplitId: string | null
   restCompoundSec: number
   restAccessorySec: number

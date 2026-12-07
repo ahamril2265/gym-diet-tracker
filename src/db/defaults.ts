@@ -5,6 +5,7 @@ export const DEFAULT_SETTINGS: Settings = {
   id: 'app',
   onboarded: false,
   targetsOverride: null,
+  targetsOrigin: null,
   activeSplitId: null,
   restCompoundSec: 150,
   restAccessorySec: 90,
