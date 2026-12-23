@@ -9,8 +9,9 @@ import { createBackup, exportCsv, parseBackup, restoreBackup, type Backup, type 
 import { db } from '../../db/db'
 import { wipeAllData } from '../../db/wipe'
 import { toISODate } from '../../lib/date'
-import { canShareFile, downloadBlob, formatBytes } from '../../lib/download'
-import { backupStale, LAST_BACKUP_KEY, readLastBackup } from './lastBackup'
+import { canShareFile, formatBytes } from '../../lib/download'
+import { isNativeApp } from '../../native/platform'
+import { backupStale, hadFalseBackup, readLastBackup, writeLastBackup } from './lastBackup'
 
 const CSVS: { kind: CsvKind; label: string }[] = [
   { kind: 'workouts', label: 'Workout sets' },
@@ -64,13 +65,8 @@ export function DataCard() {
   }
 
   const markBackedUp = () => {
-    const today = toISODate()
-    try {
-      localStorage.setItem(LAST_BACKUP_KEY, today)
-    } catch {
-      // ignore
-    }
-    setLastBackup(today)
+    writeLastBackup(toISODate())
+    setLastBackup(toISODate())
   }
 
   const run = async (label: string, fn: () => Promise<void>) => {
@@ -86,7 +82,8 @@ export function DataCard() {
   }
 
   const shareProbe = typeof File !== 'undefined' ? new File(['{}'], 'x.json', { type: 'application/json' }) : null
-  const canShare = shareProbe ? canShareFile(shareProbe) : false
+  const native = isNativeApp()
+  const canShare = native || (shareProbe ? canShareFile(shareProbe) : false)
   const stale = backupStale(lastBackup)
 
   return (
@@ -97,12 +94,18 @@ export function DataCard() {
       <p className="flex items-start gap-2 text-[13px] font-semibold text-muted">
         <HardDrive size={16} className="mt-px shrink-0" aria-hidden="true" />
         <span>
-          Everything is stored in this browser on this phone{storage ? ` (${formatBytes(storage.usage)} used)` : ''}. Clearing site data or
+          Everything is stored in this {native ? 'app' : 'browser'} on this phone{storage ? ` (${formatBytes(storage.usage)} used)` : ''}. Clearing {native ? 'the app’s' : 'site'} data or
           uninstalling removes it — keep a backup.
           {lastBackup ? ` Last backup: ${lastBackup}.` : ' No backup yet.'}
         </span>
       </p>
-      {storage && !storage.persisted && (
+      {native && !lastBackup && hadFalseBackup() && (
+        <p className="rounded-btn border border-danger/40 bg-danger/10 p-3 text-[14px] font-semibold">
+          Backups and spreadsheets from earlier versions of this app were never saved, even though it said so. Please save a
+          backup now.
+        </p>
+      )}
+      {storage && !storage.persisted && !native && (
         <Button
           size="sm"
           variant="surface"
@@ -130,15 +133,16 @@ export function DataCard() {
             icon={<Download size={18} aria-hidden="true" />}
             disabled={busy !== null}
             onClick={() =>
-              void run('Download backup', async () => {
+              void run('Save backup', async () => {
                 const file = await backupFile()
-                downloadBlob(file, file.name)
+                const name = await (await import('../../native/fileExport')).saveFile(file)
+                if (!name) return setMessage('Not saved: no place was chosen.')
                 markBackedUp()
-                setMessage(`Saved ${file.name} (${formatBytes(file.size)}).`)
+                setMessage(`Saved ${name} (${formatBytes(file.size)}).`)
               })
             }
           >
-            {busy === 'Download backup' ? 'Preparing…' : 'Download backup'}
+            {busy === 'Save backup' ? 'Preparing…' : native ? 'Save backup' : 'Download backup'}
           </Button>
           {canShare && (
             <Button
@@ -148,8 +152,10 @@ export function DataCard() {
               onClick={() =>
                 void run('Share backup', async () => {
                   const file = await backupFile()
-                  await navigator.share({ files: [file], title: 'Gym & Diet backup' })
-                  markBackedUp()
+                  await (await import('../../native/fileExport')).shareFile(file, 'Gym & Diet backup')
+                  // Android doesn't say whether the other app kept it, so only saved files count as a backup there.
+                  if (native) setMessage('Check that the file arrived in the app you picked. This app can’t see that, so it doesn’t count it as a backup.')
+                  else markBackedUp()
                 })
               }
             >
@@ -157,6 +163,7 @@ export function DataCard() {
             </Button>
           )}
         </div>
+        {native && <p className="text-[12px] text-faint">You choose where it goes, such as Downloads or Google Drive. A copy off this phone is safest.</p>}
         {stale && <p className="text-[12px] font-semibold text-flame">Tip: back up every couple of weeks, and before switching phones.</p>}
         <p className="text-[12px] text-faint">Your Gemini API key is never included in backups.</p>
       </div>
@@ -174,7 +181,9 @@ export function DataCard() {
               onClick={() =>
                 void run(`Export ${c.label}`, async () => {
                   const csv = await exportCsv(db, c.kind)
-                  downloadBlob(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `gym-diet-${c.kind}-${toISODate()}.csv`)
+                  const file = new File([csv], `gym-diet-${c.kind}-${toISODate()}.csv`, { type: 'text/csv;charset=utf-8' })
+                  const name = await (await import('../../native/fileExport')).saveFile(file)
+                  setMessage(name ? `Saved ${name}.` : 'Not saved: no place was chosen.')
                 })
               }
             >
@@ -189,7 +198,8 @@ export function DataCard() {
         <label className="inline-flex h-12 cursor-pointer items-center justify-center gap-2 self-start rounded-btn border border-border bg-surface-2 px-5 text-[15px] font-bold active:bg-border has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-accent">
           <input
             type="file"
-            accept="application/json,.json"
+            // Android greys out files of other types, and some drives don't know what a .json file is.
+            accept={native ? 'application/json,text/plain,application/octet-stream' : 'application/json,.json'}
             className="sr-only"
             onChange={async (e) => {
               const f = e.target.files?.[0]
@@ -315,7 +325,7 @@ function DeleteAllSheet({ open, onClose }: { open: boolean; onClose: () => void 
           measurements, progress photos, routines, your Gemini key and your consents. It can’t be undone.
         </p>
         <p className="text-[14px] text-muted">
-          Want a copy first? Close this and tap <strong className="text-fg">Download backup</strong>. Backups you already
+          Want a copy first? Close this and tap <strong className="text-fg">{isNativeApp() ? 'Save backup' : 'Download backup'}</strong>. Backups you already
           saved elsewhere aren’t touched.
         </p>
         {error && (

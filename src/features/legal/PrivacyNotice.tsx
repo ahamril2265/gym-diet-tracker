@@ -48,7 +48,7 @@ export function PrivacyNotice() {
       <p>
         In the Android app, reminders and the workout clock are scheduled by Android on your phone; nothing extra is
         sent anywhere. Android’s automatic cloud backup is switched off for this app, so your data isn’t copied to
-        Google Drive. Use Me → Backup &amp; data → Download backup to keep a copy.
+        Google Drive. Use Me → Backup &amp; data to save a copy where you choose.
       </p>
 
       <H>What leaves your phone</H>
@@ -116,7 +116,7 @@ export function PrivacyNotice() {
       <H>Your choices and rights</H>
       <ul className="flex flex-col gap-2">
         <li>
-          <strong>See and export</strong> your data: Me → Backup &amp; data → Download backup or spreadsheets.
+          <strong>See and export</strong> your data: Me → Backup &amp; data, as a full backup or spreadsheets.
         </li>
         <li>
           <strong>Correct</strong> anything by editing it in the app.

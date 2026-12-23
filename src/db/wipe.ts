@@ -26,7 +26,10 @@ export async function wipeAllData(db: AppDB): Promise<void> {
   } catch {
     // Cache API unavailable.
   }
-  // Android app: full-size camera originals left in the app's Pictures folder.
-  if (isNativeApp()) await (await import('../native/cameraTemp')).clearCameraTemp()
+  // Android app: full-size camera originals left in the app's Pictures folder, and the last file shared.
+  if (isNativeApp()) {
+    await (await import('../native/cameraTemp')).clearCameraTemp()
+    await (await import('../native/fileExport')).discardExport()
+  }
   await initDb(db)
 }

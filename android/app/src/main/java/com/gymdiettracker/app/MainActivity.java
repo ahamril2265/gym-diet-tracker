@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WorkoutClockPlugin.class);
         registerPlugin(CameraTempPlugin.class);
         registerPlugin(ShareImagePlugin.class);
+        registerPlugin(FileExportPlugin.class);
         registerPlugin(SoundsPlugin.class);
         registerPlugin(HomeWidgetPlugin.class);
         super.onCreate(savedInstanceState);

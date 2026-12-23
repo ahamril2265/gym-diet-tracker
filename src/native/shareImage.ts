@@ -1,5 +1,5 @@
 import { registerPlugin } from '@capacitor/core'
-import { canShareFile, downloadBlob } from '../lib/download'
+import { canShareFile, downloadBlob, toBase64 } from '../lib/download'
 import { isNativeApp } from './platform'
 
 /** android/app/src/main/java/com/gymdiettracker/app/ShareImagePlugin.java */
@@ -28,13 +28,4 @@ export async function shareImage(blob: Blob, filename: string, text: string, tit
   }
   downloadBlob(blob, filename)
   return 'downloaded'
-}
-
-function toBase64(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader()
-    r.onload = () => resolve(String(r.result).slice(String(r.result).indexOf(',') + 1))
-    r.onerror = () => reject(r.error ?? new Error('Could not read the image'))
-    r.readAsDataURL(blob)
-  })
 }

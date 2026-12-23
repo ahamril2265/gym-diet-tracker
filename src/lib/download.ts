@@ -21,6 +21,16 @@ export function canShareFile(file: File): boolean {
   }
 }
 
+/** A Blob's bytes for Android, which takes text only. */
+export function toBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(String(r.result).slice(String(r.result).indexOf(',') + 1))
+    r.onerror = () => reject(r.error ?? new Error('Could not read the file'))
+    r.readAsDataURL(blob)
+  })
+}
+
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
