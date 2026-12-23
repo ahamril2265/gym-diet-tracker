@@ -95,6 +95,8 @@ export interface Settings {
   /** Extra nutrients the user tracks (fibre, sodium…) and their own daily targets. */
   nutrientTracking: NutrientTracking
   sounds: SoundSettings
+  /** Weight plates the gym has, in each unit. */
+  plates: Record<WeightUnit, number[]>
 }
 
 export type Muscle =
@@ -156,6 +158,8 @@ export interface SplitExercise {
   sets: number
   repMin: number
   repMax: number
+  /** First of a superset: done back to back with the next exercise (see lib/calc/superset.ts). */
+  withNext?: boolean
 }
 
 /**
@@ -198,6 +202,8 @@ export interface Workout {
   exerciseNotes: Record<string, string>
   /** Planned sets/reps per exercise (from the split day, or defaults for added exercises). */
   targets: Record<string, { sets: number; repMin: number; repMax: number }>
+  /** Supersets, as pairs of exercise ids (missing = none). */
+  pairs?: [string, string][]
 }
 
 export interface WorkoutSet {

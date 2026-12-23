@@ -4,6 +4,7 @@ import { daysBetween } from '../date'
 import { formatWeightValue } from '../format'
 import { round, weightToKg } from '../units'
 import { totalKg } from './load'
+import { loadPlates, plateBarKg } from './plates'
 import { isCountedSet, type SetLike } from './strength'
 
 /*
@@ -44,8 +45,11 @@ export interface Suggestion {
 const BREAK_DAYS = 21
 const TIMED_STEP_SEC = 5
 
-/** Smallest sensible change to the typed number, in kg. Light weights move in smaller steps. */
-export function weightStep(ex: Pick<Exercise, 'equipment'>, rule: LoadRule, kg: number, unit: WeightUnit): number {
+/**
+ * Smallest sensible change to the typed number, in kg. Light weights move in smaller steps; plate-loaded ones in steps
+ * the gym's `plates` (in `unit`) can make.
+ */
+export function weightStep(ex: Pick<Exercise, 'id' | 'equipment'>, rule: LoadRule, kg: number, unit: WeightUnit, plates?: number[]): number {
   const metric = unit === 'kg'
   const lighterThan = (limitKg: number) => totalKg(kg, rule) < limitKg
   let step: number // of the total, except for dumbbells and kettlebells: of each one
@@ -62,6 +66,7 @@ export function weightStep(ex: Pick<Exercise, 'equipment'>, rule: LoadRule, kg: 
     default:
       step = metric ? 2.5 : 5
   }
+  if (plates?.length && plateBarKg(ex, rule) !== null) step = loadPlates(step / 2, plates).above.perSide * 2
   return weightToKg(rule.mode === 'side' || rule.mode === 'each' ? step / 2 : step, unit)
 }
 
@@ -75,10 +80,12 @@ const rangeText = (t: RepTarget) => (t.repMin === t.repMax ? `${t.repMin}` : `${
  * logged yet. Each session is judged by its own planned range, since a lift can have another range on another day.
  */
 export function suggestNext(input: {
-  exercise: Pick<Exercise, 'name' | 'muscle' | 'equipment'>
+  exercise: Pick<Exercise, 'id' | 'name' | 'muscle' | 'equipment'>
   rule: LoadRule
   target: RepTarget
   unit: WeightUnit
+  /** Plates the gym has, in `unit`. */
+  plates?: number[]
   today: ISODate
   sessions: PastSession[]
 }): Suggestion | null {
@@ -99,7 +106,7 @@ export function suggestNext(input: {
   /** Every set moved by whole weight steps, restarting at the bottom of the range. */
   const moved = (steps: (s: LoggedSet, step: number) => number): LoggedSet[] =>
     last.sets.map((s) => {
-      const step = weightStep(exercise, rule, s.kg, unit)
+      const step = weightStep(exercise, rule, s.kg, unit, input.plates)
       return { kg: Math.max(0, round(s.kg + steps(s, step) * step, 4)), reps: target.repMin }
     })
   const inSteps = (s: LoggedSet, step: number, totalChange: number) => totalChange / (totalKg(s.kg + step, rule) - totalKg(s.kg, rule))

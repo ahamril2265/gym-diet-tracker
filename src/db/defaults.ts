@@ -1,3 +1,4 @@
+import { DEFAULT_PLATES } from '../lib/calc/plates'
 import { DEFAULT_NUTRIENT_TRACKING } from '../lib/nutrients'
 import { DEFAULT_SOUNDS } from '../lib/sounds'
 import type { Settings } from './types'
@@ -25,4 +26,5 @@ export const DEFAULT_SETTINGS: Settings = {
   seedVersions: {},
   nutrientTracking: DEFAULT_NUTRIENT_TRACKING,
   sounds: DEFAULT_SOUNDS,
+  plates: DEFAULT_PLATES,
 }

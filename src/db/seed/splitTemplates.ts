@@ -1,7 +1,8 @@
 import { uid } from '../../lib/id'
 import type { Split, SplitDay, SplitExercise } from '../types'
 
-type Ex = [exerciseId: string, sets: number, repMin: number, repMax: number]
+/** `superset` pairs it with the next exercise. */
+type Ex = [exerciseId: string, sets: number, repMin: number, repMax: number, superset?: 'superset']
 
 interface TemplateDay {
   key: string
@@ -308,18 +309,18 @@ export const SPLIT_TEMPLATES: SplitTemplate[] = [
   }),
   armBlock('c', 'ARM Block C · Sweat', '6 days · months 3 & 6 · higher reps, short rests, supersets', {
     upper: [
-      ['db-bench-press', 3, 10, 12],
+      ['db-bench-press', 3, 10, 12, 'superset'],
       ['db-row', 3, 10, 12],
-      ['arnold-press', 3, 10, 12],
+      ['arnold-press', 3, 10, 12, 'superset'],
       ['seated-cable-row', 3, 12, 15],
-      ['cable-curl', 3, 12, 15],
+      ['cable-curl', 3, 12, 15, 'superset'],
       ['tricep-pushdown', 3, 12, 15],
       ['rower-sprint', 8, 30, 30],
     ],
     lower: [
-      ['smith-squat', 3, 10, 12],
+      ['smith-squat', 3, 10, 12, 'superset'],
       ['db-romanian-deadlift', 3, 10, 12],
-      ['leg-press', 3, 12, 15],
+      ['leg-press', 3, 12, 15, 'superset'],
       ['seated-leg-curl', 3, 12, 15],
       ['standing-calf-raise', 3, 15, 20],
       ['stairmaster', 1, 12, 15],
@@ -327,7 +328,7 @@ export const SPLIT_TEMPLATES: SplitTemplate[] = [
     push: [
       ['smith-incline-press', 3, 10, 12],
       ['machine-chest-press', 3, 12, 15],
-      ['cable-fly', 3, 15, 20],
+      ['cable-fly', 3, 15, 20, 'superset'],
       ['cable-lateral-raise', 3, 15, 20],
       ['overhead-tricep-extension', 3, 12, 15],
       ['db-thruster', 5, 10, 10],
@@ -336,7 +337,7 @@ export const SPLIT_TEMPLATES: SplitTemplate[] = [
       ['deadlift', 3, 5, 5],
       ['lat-pulldown', 3, 10, 12],
       ['chest-supported-row', 3, 10, 12],
-      ['face-pull', 3, 15, 20],
+      ['face-pull', 3, 15, 20, 'superset'],
       ['hammer-curl', 3, 12, 15],
       ['mountain-climber', 6, 30, 30],
     ],
@@ -344,7 +345,7 @@ export const SPLIT_TEMPLATES: SplitTemplate[] = [
       ['hack-squat', 3, 10, 12],
       ['walking-lunge', 3, 12, 14],
       ['back-extension', 3, 12, 15],
-      ['leg-extension', 3, 15, 15],
+      ['leg-extension', 3, 15, 15, 'superset'],
       ['lying-leg-curl', 3, 12, 15],
       ['dead-bug', 3, 10, 12],
       ['db-swing', 6, 20, 20],
@@ -387,11 +388,12 @@ export function instantiateTemplate(template: SplitTemplate, now = Date.now()): 
   const days: SplitDay[] = template.days.map((d, order) => {
     const id = uid()
     idByKey.set(d.key, id)
-    const exercises: SplitExercise[] = d.exercises.map(([exerciseId, sets, repMin, repMax]) => ({
+    const exercises: SplitExercise[] = d.exercises.map(([exerciseId, sets, repMin, repMax, superset]) => ({
       exerciseId,
       sets,
       repMin,
       repMax,
+      ...(superset ? { withNext: true } : {}),
     }))
     return { id, splitId, name: d.name, order, exercises }
   })

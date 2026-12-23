@@ -236,7 +236,7 @@ function PlannedSession({
   })
   const muscles = [...new Set(dayExercises.map((e) => MUSCLE_LABEL[e.ex.muscle]))]
   const minutes = estimateSessionMinutes(
-    dayExercises.map((e) => ({ sets: e.sets, isCompound: e.ex.isCompound })),
+    dayExercises.map((e) => ({ sets: e.sets, isCompound: e.ex.isCompound, withNext: e.withNext })),
     { compoundSec: settings.restCompoundSec, accessorySec: settings.restAccessorySec },
   )
 

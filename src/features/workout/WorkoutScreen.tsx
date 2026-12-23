@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Link2, Plus } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { Button, ButtonLink, IconButton } from '../../components/Button'
@@ -12,6 +12,7 @@ import { useExerciseMap, useSettings } from '../../hooks/useAppData'
 import { useWakeLock } from '../../lib/feedback'
 import { formatTarget } from '../../lib/format'
 import { ElapsedClock } from './ElapsedClock'
+import { afterTick, pairTurn, pairWith, progressOf } from '../../lib/calc/superset'
 import { restTimer } from '../../lib/restTimer'
 import { ExercisePickerSheet } from '../exercises/ExercisePickerSheet'
 import { ExerciseCard } from './ExerciseCard'
@@ -51,6 +52,9 @@ export default function WorkoutScreen() {
   return <LiveWorkout data={data} settings={settings} onFinished={() => setFinishedHere(true)} />
 }
 
+/** Warm-ups rest at most this long. */
+const WARMUP_REST_SEC = 60
+
 type Picker = { mode: 'add' } | { mode: 'replace'; exerciseId: string } | null
 
 function LiveWorkout({ data, settings, onFinished }: { data: WorkoutData; settings: Settings; onFinished: () => void }) {
@@ -79,8 +83,16 @@ function LiveWorkout({ data, settings, onFinished }: { data: WorkoutData; settin
     return list.length > 0 && list.every((s) => s.done)
   }
   const order = workout.exerciseOrder
-  const current =
-    chosen && order.includes(chosen) ? chosen : (order.find((id) => !isComplete(id)) ?? order[0] ?? null)
+  const pairFor = (exId: string) => pairWith(workout.pairs, exId)
+  const progress = (exId: string) => progressOf(setsByExercise.get(exId) ?? [])
+  /** The first exercise with sets left; in a superset, whichever of the two is up. */
+  const upNow = () => {
+    const id = order.find((x) => !isComplete(x))
+    const pair = id ? pairFor(id) : undefined
+    const turn = pair && !(setsByExercise.get(id!) ?? []).some((s) => s.isWarmup && !s.done) ? pairTurn(progress(pair[0]), progress(pair[1])) : null
+    return (turn !== null ? pair?.[turn] : id) ?? order[0] ?? null
+  }
+  const current = chosen && order.includes(chosen) ? chosen : upNow()
   const upNext = order.filter((id) => id !== current && !isComplete(id))
   const completed = order.filter((id) => id !== current && isComplete(id))
   const nextAfterCurrent = upNext[0]
@@ -90,7 +102,28 @@ function LiveWorkout({ data, settings, onFinished }: { data: WorkoutData; settin
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
+  const restSecOf = (exId: string) => (exercises.get(exId)?.isCompound ? settings.restCompoundSec : settings.restAccessorySec)
+
+  /** Rest after a ticked set, or straight on to the other exercise of a superset. */
+  const onTicked = (s: WorkoutSet) => {
+    const pair = pairFor(s.exerciseId)
+    if (s.isWarmup || !pair) {
+      const sec = restSecOf(s.exerciseId)
+      restTimer.start(workout.id, s.isWarmup ? Math.min(WARMUP_REST_SEC, sec) : sec)
+      return
+    }
+    // The database may not have reached this screen yet, so count the set just ticked here.
+    const count = (exId: string) => progressOf((setsByExercise.get(exId) ?? []).map((x) => (x.id === s.id ? { ...x, done: true } : x)))
+    const { next, rest } = afterTick([count(pair[0]), count(pair[1])], pair[0] === s.exerciseId ? 0 : 1)
+    if (rest) restTimer.start(workout.id, Math.max(restSecOf(pair[0]), restSecOf(pair[1])))
+    else restTimer.stop()
+    const to = next === null ? s.exerciseId : pair[next]
+    setChosen(to)
+    setToast(to === s.exerciseId ? null : `${rest ? 'After your rest' : 'No rest, now'}: ${exercises.get(to)?.name ?? 'the other exercise'}`)
+  }
+
   const currentEx = current ? exercises.get(current) : undefined
+  const currentPair = current ? pairFor(current) : undefined
   const tickedCount = sets.filter((s) => s.done).length
 
   return (
@@ -116,6 +149,36 @@ function LiveWorkout({ data, settings, onFinished }: { data: WorkoutData; settin
       <main className="flex flex-1 flex-col gap-4 px-4 pb-10 pt-4">
         <RestTimerCard workoutId={workout.id} />
 
+        {currentPair && (
+          <section aria-label="Superset" className="-mb-1 flex flex-col gap-2">
+            <p className="flex items-center gap-1.5 text-[12px] font-extrabold uppercase tracking-[0.12em] text-accent">
+              <Link2 size={16} aria-hidden="true" /> Superset · one set of each, then rest
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {currentPair.map((exId) => {
+                const list = setsByExercise.get(exId) ?? []
+                return (
+                  <button
+                    key={exId}
+                    type="button"
+                    aria-pressed={exId === current}
+                    onClick={() => setChosen(exId)}
+                    className={cx(
+                      'min-h-[52px] min-w-0 rounded-btn border px-3 py-1.5 text-left',
+                      exId === current ? 'border-accent bg-accent/10' : 'border-border bg-surface active:bg-surface-2',
+                    )}
+                  >
+                    <span className="block truncate text-[14px] font-bold">{exercises.get(exId)?.name ?? 'Exercise'}</span>
+                    <span className="num block text-[12px] font-semibold text-muted">
+                      {list.filter((s) => s.done).length}/{list.length} sets
+                    </span>
+                  </button>
+                )
+              })}
+            </div>
+          </section>
+        )}
+
         {current && currentEx ? (
           <ExerciseCard
             key={current}
@@ -127,7 +190,8 @@ function LiveWorkout({ data, settings, onFinished }: { data: WorkoutData; settin
             bests={bests[current] ?? { e1rm: 0, kgByReps: {}, count: 0 }}
             target={workout.targets[current] ?? DEFAULT_TARGET}
             unit={settings.weightUnit}
-            restSec={currentEx.isCompound ? settings.restCompoundSec : settings.restAccessorySec}
+            plates={settings.plates}
+            onTicked={onTicked}
             note={workout.exerciseNotes[current] ?? ''}
             previousNote={data.previousNotes[current] ?? null}
             onNoteAutoSaved={noteAutoSaved}
@@ -243,6 +307,7 @@ function ExerciseQueue({
           const list = setsByExercise.get(id) ?? []
           const done = list.filter((s) => s.done).length
           const target = data.workout.targets[id] ?? DEFAULT_TARGET
+          const partner = pairWith(data.workout.pairs, id)?.find((x) => x !== id)
           return (
             <li key={id}>
               <button
@@ -255,6 +320,7 @@ function ExerciseQueue({
                   <span className="num block text-[13px] font-semibold text-muted">
                     {done}/{list.length} sets · {formatTarget(target)}
                   </span>
+                  {partner && <span className="block truncate text-[12px] font-bold text-accent">Superset with {data.exercises.get(partner)?.name}</span>}
                 </span>
                 <span
                   className={cx(

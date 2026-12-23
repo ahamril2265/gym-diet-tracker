@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { EXTRA_EXERCISE_IDS, NON_MUSCLE_GROUPS, SEED_EXERCISES } from './exercises'
-import { SPLIT_TEMPLATES } from './splitTemplates'
+import { pairsOf } from '../../lib/calc/superset'
+import { instantiateTemplate, SPLIT_TEMPLATES } from './splitTemplates'
 
 const seedIds = new Set(SEED_EXERCISES.map((e) => e.id))
 const allExercises = SPLIT_TEMPLATES.flatMap((t) => t.days.flatMap((d) => d.exercises.map((e) => ({ template: t.id, day: d.key, e }))))
@@ -26,6 +27,19 @@ describe('split templates', () => {
       const keys = new Set(t.days.map((d) => d.key))
       for (const key of t.schedule) if (key !== null) expect(keys.has(key), `${t.id}: ${key}`).toBe(true)
     }
+  })
+
+  it('pair up supersets in ARM Block C only', () => {
+    const pairs = (id: string) => instantiateTemplate(SPLIT_TEMPLATES.find((t) => t.id === id)!).days.map((d) => pairsOf(d.exercises).map((p) => p.join(' + ')))
+    expect(pairs('arm-block-c')).toEqual([
+      ['db-bench-press + db-row', 'arnold-press + seated-cable-row', 'cable-curl + tricep-pushdown'],
+      ['smith-squat + db-romanian-deadlift', 'leg-press + seated-leg-curl'],
+      ['cable-fly + cable-lateral-raise'],
+      ['face-pull + hammer-curl'],
+      ['leg-extension + lying-leg-curl'],
+      [],
+    ])
+    for (const t of SPLIT_TEMPLATES.filter((x) => x.id !== 'arm-block-c')) expect(pairs(t.id).flat(), t.id).toEqual([])
   })
 
   it('include the three ARM blocks after the existing templates', () => {

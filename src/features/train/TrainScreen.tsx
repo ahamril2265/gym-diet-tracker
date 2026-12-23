@@ -190,7 +190,7 @@ function DayCard({
   })
   const muscles = [...new Set(list.map((e) => MUSCLE_LABEL[e.ex.muscle]))]
   const minutes = estimateSessionMinutes(
-    list.map((e) => ({ sets: e.sets, isCompound: e.ex.isCompound })),
+    list.map((e) => ({ sets: e.sets, isCompound: e.ex.isCompound, withNext: e.withNext })),
     { compoundSec: settings.restCompoundSec, accessorySec: settings.restAccessorySec },
   )
   return (

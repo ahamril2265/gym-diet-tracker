@@ -1,6 +1,8 @@
 import Dexie from 'dexie'
 import { bestsOf, planSets, type Bests } from '../lib/calc/strength'
 import { loggedSets, suggestNext, type LoggedSet, type RepTarget, type Suggestion } from '../lib/calc/suggest'
+import { DEFAULT_PLATES } from '../lib/calc/plates'
+import { pairsOf } from '../lib/calc/superset'
 import { loadRuleOf, sameRule, totalKg, typedKg, withTotals } from '../lib/calc/load'
 import { toISODate } from '../lib/date'
 import { uid } from '../lib/id'
@@ -94,6 +96,7 @@ async function historyAndSuggestion(
     rule: loadRuleOf(exercise),
     target,
     unit: settings?.weightUnit ?? 'kg',
+    plates: (settings?.plates ?? DEFAULT_PLATES)[settings?.weightUnit ?? 'kg'],
     today: workout.date,
     sessions: recent.map((sets, i) => ({
       date: sets[0]!.date,
@@ -162,6 +165,7 @@ export async function startWorkout(splitDayId: string | null, now = new Date()):
     const plan = (day?.exercises ?? []).filter(
       (e, i, all) => all.findIndex((x) => x.exerciseId === e.exerciseId) === i,
     )
+    const pairs = pairsOf(day?.exercises ?? [])
     const workout: Workout = {
       id: uid(),
       date: toISODate(now),
@@ -173,6 +177,7 @@ export async function startWorkout(splitDayId: string | null, now = new Date()):
       exerciseOrder: plan.map((e) => e.exerciseId),
       exerciseNotes: {},
       targets: Object.fromEntries(plan.map((e) => [e.exerciseId, { sets: e.sets, repMin: e.repMin, repMax: e.repMax }])),
+      ...(pairs.length ? { pairs } : {}),
     }
     const sets: WorkoutSet[] = []
     for (const e of plan) sets.push(...(await plannedSetRows(workout, e.exerciseId, e)))
@@ -211,6 +216,7 @@ export async function replaceExercise(workoutId: string, oldId: string, newId: s
       exerciseOrder: w.exerciseOrder.map((id) => (id === oldId ? newId : id)),
       targets: { ...omit(w.targets, oldId), [newId]: target },
       exerciseNotes: omit(w.exerciseNotes, oldId),
+      ...(w.pairs ? { pairs: w.pairs.map(([a, b]): [string, string] => [a === oldId ? newId : a, b === oldId ? newId : b]) } : {}),
     })
     return true
   })
@@ -272,6 +278,7 @@ async function removeExerciseInTx(w: Workout, exerciseId: string) {
     exerciseOrder: w.exerciseOrder.filter((id) => id !== exerciseId),
     targets: omit(w.targets, exerciseId),
     exerciseNotes: omit(w.exerciseNotes, exerciseId),
+    ...(w.pairs ? { pairs: w.pairs.filter((p) => !p.includes(exerciseId)) } : {}),
   })
 }
 
@@ -318,6 +325,15 @@ export async function fillSets(workoutId: string, exerciseId: string, numbers: L
       .sort((a, b) => a.order - b.order)
     await db.sets.bulkPut(working.map((s, i) => ({ ...s, ...(numbers[i] ?? numbers[numbers.length - 1]!) })).filter((s) => !s.done))
   })
+}
+
+/** Sets the weight (as typed, kg) of the working sets not ticked yet; reps stay. */
+export async function setRemainingWeight(workoutId: string, exerciseId: string, kg: number): Promise<void> {
+  await db.sets
+    .where('workoutId')
+    .equals(workoutId)
+    .and((s) => s.exerciseId === exerciseId && !s.isWarmup && !s.done)
+    .modify({ kg })
 }
 
 export async function deleteSet(id: string) {

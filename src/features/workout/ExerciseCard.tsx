@@ -1,24 +1,22 @@
-import { ArrowLeftRight, ArrowRight, Check, ChevronRight, CopyPlus, NotebookPen, Plus, Trash, TrendingUp } from 'lucide-react'
+import { ArrowLeftRight, ArrowRight, Check, ChevronRight, CopyPlus, Disc3, NotebookPen, Plus, Trash, TrendingUp } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { BottomSheet } from '../../components/BottomSheet'
 import { Button, IconButton } from '../../components/Button'
 import { cx } from '../../components/cx'
 import { EQUIPMENT_LABEL, MUSCLE_LABEL } from '../../db/seed/exercises'
-import type { Exercise, WeightUnit, WorkoutSet } from '../../db/types'
+import type { Exercise, Settings, WeightUnit, WorkoutSet } from '../../db/types'
 import { addSet, deleteSet, fillSets, setExerciseNote, updateSet, type PreviousNote } from '../../db/workouts'
 import { fromISODate } from '../../lib/date'
 import { loadModeLabel, loadModesFor, loadRuleOf, totalKg, withTotals } from '../../lib/calc/load'
+import { plateBarKg } from '../../lib/calc/plates'
 import { detectPRs, matchPrevious, type Bests } from '../../lib/calc/strength'
 import { loggedSets, type LoggedSet, type Suggestion } from '../../lib/calc/suggest'
 import { haptic, unlockAudio } from '../../lib/feedback'
 import { formatSet, formatShortDate, formatTarget, formatWeightValue } from '../../lib/format'
-import { restTimer } from '../../lib/restTimer'
 import { weightToKg } from '../../lib/units'
 import { LoadSheet } from './LoadSheet'
+import { PlateSheet } from './PlateSheet'
 import { SetValueInput } from './SetValueInput'
-
-/** Warm-ups rest at most this long. */
-const WARMUP_REST_SEC = 60
 
 export interface ExerciseCardProps {
   workoutId: string
@@ -30,7 +28,9 @@ export interface ExerciseCardProps {
   bests: Bests
   target: { sets: number; repMin: number; repMax: number }
   unit: WeightUnit
-  restSec: number
+  plates: Settings['plates']
+  /** After a set is ticked: starts the rest, or moves on in a superset. */
+  onTicked: (set: WorkoutSet) => void
   note: string
   /** Last note for this exercise from an earlier workout. */
   previousNote: PreviousNote | null
@@ -47,11 +47,12 @@ export interface ExerciseCardProps {
 }
 
 export function ExerciseCard(props: ExerciseCardProps) {
-  const { workoutId, exercise, sets, previous, suggestion, bests, target, unit, restSec, note, previousNote, onNoteAutoSaved, onNext, variants, inSession, onVariant, onReplace, onRemove } = props
+  const { workoutId, exercise, sets, previous, suggestion, bests, target, unit, plates, onTicked, note, previousNote, onNoteAutoSaved, onNext, variants, inSession, onVariant, onReplace, onRemove } = props
   const [optionsFor, setOptionsFor] = useState<WorkoutSet | null>(null)
   // Open when there's a note from today or from last time, so last time's note is seen.
   const [notesOpen, setNotesOpen] = useState(note !== '' || previousNote !== null)
   const [loadOpen, setLoadOpen] = useState(false)
+  const [platesOpen, setPlatesOpen] = useState(false)
   const flushNote = useRef<(() => Promise<void>) | null>(null)
   const [needsReps, setNeedsReps] = useState<string | null>(null)
   const repsRefs = useRef(new Map<string, HTMLInputElement>())
@@ -81,7 +82,7 @@ export function ExerciseCard(props: ExerciseCardProps) {
     setNeedsReps(null)
     await updateSet(s.id, { done: true, kg: s.kg ?? 0, completedAt: Date.now() })
     haptic()
-    restTimer.start(workoutId, s.isWarmup ? Math.min(WARMUP_REST_SEC, restSec) : restSec)
+    onTicked(s)
   }
 
   const nameId = `ex-${exercise.id}`
@@ -147,28 +148,50 @@ export function ExerciseCard(props: ExerciseCardProps) {
       )}
 
       {loadModesFor(exercise).length > 1 && (
-        <button
-          type="button"
-          onClick={() => setLoadOpen(true)}
-          className="mt-3 flex min-h-[44px] w-full items-center gap-2 rounded-btn-sm border border-border px-3 py-1.5 text-left active:bg-surface-2"
-        >
-          <span className="min-w-0 flex-1">
-            <span className="block text-[13px] font-bold">
-              <span className="sr-only">Weight counted as: </span>
-              {loadModeLabel(rule.mode, exercise)}
-              {rule.barKg > 0 &&
-                (rule.mode === 'side' || rule.mode === 'plates') &&
-                ` + ${formatWeightValue(rule.barKg, unit)} ${unit} ${exercise.equipment === 'machine' ? 'machine' : 'bar'}`}
-            </span>
-            {rule.mode !== 'total' && example && (
-              <span className="num block text-[12px] font-semibold text-muted">
-                {formatWeightValue(example.kg!, unit)} typed = {formatWeightValue(totalKg(example.kg!, rule), unit)} {unit} total
+        <div className="mt-3 flex gap-2">
+          <button
+            type="button"
+            onClick={() => setLoadOpen(true)}
+            className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 rounded-btn-sm border border-border px-3 py-1.5 text-left active:bg-surface-2"
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block text-[13px] font-bold">
+                <span className="sr-only">Weight counted as: </span>
+                {loadModeLabel(rule.mode, exercise)}
+                {rule.barKg > 0 &&
+                  (rule.mode === 'side' || rule.mode === 'plates') &&
+                  ` + ${formatWeightValue(rule.barKg, unit)} ${unit} ${exercise.equipment === 'machine' ? 'machine' : 'bar'}`}
               </span>
-            )}
-          </span>
-          <ChevronRight size={16} className="shrink-0 text-faint" aria-hidden="true" />
-        </button>
+              {rule.mode !== 'total' && example && (
+                <span className="num block text-[12px] font-semibold text-muted">
+                  {formatWeightValue(example.kg!, unit)} typed = {formatWeightValue(totalKg(example.kg!, rule), unit)} {unit} total
+                </span>
+              )}
+            </span>
+            <ChevronRight size={16} className="shrink-0 text-faint" aria-hidden="true" />
+          </button>
+          {plateBarKg(exercise, rule) !== null && (
+            <button
+              type="button"
+              onClick={() => setPlatesOpen(true)}
+              className="flex w-[60px] shrink-0 flex-col items-center justify-center gap-0.5 rounded-btn-sm border border-border text-[12px] font-bold active:bg-surface-2"
+            >
+              <Disc3 size={18} className="text-muted" aria-hidden="true" />
+              Plates
+            </button>
+          )}
+        </div>
       )}
+      <PlateSheet
+        open={platesOpen}
+        onClose={() => setPlatesOpen(false)}
+        workoutId={workoutId}
+        exercise={exercise}
+        unit={unit}
+        plates={plates}
+        typedKg={example?.kg ?? null}
+        canApply={sets.some((s) => !s.isWarmup && !s.done)}
+      />
       <LoadSheet open={loadOpen} onClose={() => setLoadOpen(false)} workoutId={workoutId} exercise={exercise} unit={unit} hasPast={previous.length > 0} />
 
       {suggestion && <SuggestionPanel workoutId={workoutId} exerciseId={exercise.id} sets={sets} previous={previous} suggestion={suggestion} />}

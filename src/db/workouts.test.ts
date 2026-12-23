@@ -17,6 +17,7 @@ import {
   replaceExercise,
   setExerciseNote,
   setLoadRule,
+  setRemainingWeight,
   startWorkout,
   switchVariant,
   updateSet,
@@ -126,6 +127,36 @@ describe('switchVariant (same lift, other equipment)', () => {
   })
 })
 
+describe('supersets in a workout', () => {
+  const pairs = async (id: string) => (await db.workouts.get(id))!.pairs
+
+  it('come from the plan and follow swaps and removals', async () => {
+    await db.splitDays.put({ ...day, exercises: [{ ...day.exercises[0]!, withNext: true }, day.exercises[1]!] })
+    const id = await startWorkout('day-push')
+    expect(await pairs(id)).toEqual([['bench-press', 'lateral-raise']])
+    await replaceExercise(id, 'lateral-raise', 'cable-lateral-raise')
+    await switchVariant(id, 'bench-press', 'db-bench-press')
+    expect(await pairs(id)).toEqual([['db-bench-press', 'cable-lateral-raise']])
+    await removeExercise(id, 'db-bench-press')
+    expect(await pairs(id)).toEqual([])
+  })
+
+  it('are absent from a plan without them', async () => {
+    expect(await pairs(await startWorkout('day-push'))).toBeUndefined()
+  })
+})
+
+describe('setRemainingWeight', () => {
+  it('changes only working sets that are not ticked', async () => {
+    const id = await startWorkout('day-push')
+    const [a, b] = await setsOf(id, 'bench-press')
+    await updateSet(a!.id, { kg: 10, reps: 8, isWarmup: true })
+    await updateSet(b!.id, { kg: 20, reps: 8, done: true })
+    await setRemainingWeight(id, 'bench-press', 22.5)
+    expect((await setsOf(id, 'bench-press')).map((s) => s.kg)).toEqual([10, 20, 22.5])
+  })
+})
+
 describe('setLoadRule', () => {
   const d1 = new Date(2026, 8, 21, 18, 0)
   const d2 = new Date(2026, 8, 24, 18, 0)
@@ -185,6 +216,13 @@ describe('what to lift today', () => {
     // Total 100 kg, so 10 kg off: 5 a side.
     expect(await numbers(id)).toEqual([[35, 6], [35, 6], [35, 6]])
     expect((await exerciseHistory('bench-press', (await db.workouts.get(id))!)).suggestion?.kind).toBe('down')
+  })
+
+  it('only suggests weights the gym has plates for', async () => {
+    await session(21, 20, 8)
+    const settings = (await db.settings.get('app'))!
+    await db.settings.put({ ...settings, plates: { ...settings.plates, kg: [20, 10, 5, 2.5] } })
+    expect(await numbers(await startWorkout('day-push', at(24)))).toEqual([[22.5, 6], [22.5, 6], [22.5, 6]])
   })
 
   it('repeats warm-ups as they were', async () => {

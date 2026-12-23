@@ -2,6 +2,7 @@ import { LocalNotifications } from '@capacitor/local-notifications'
 import { liveQuery } from 'dexie'
 import { db } from '../db/db'
 import { getActiveWorkout } from '../db/workouts'
+import { pairTurn, pairWith, progressOf } from '../lib/calc/superset'
 import { restTimer } from '../lib/restTimer'
 import { WorkoutClock } from './workoutClockPlugin'
 
@@ -25,14 +26,17 @@ async function readWorkout(): Promise<WorkoutInfo | null> {
   if (!w) return null
   const sets = await db.sets.where('workoutId').equals(w.id).toArray()
   let nextLabel: string | null = null
-  for (const exId of w.exerciseOrder) {
-    const list = sets.filter((s) => s.exerciseId === exId).sort((a, b) => a.order - b.order)
-    const i = list.findIndex((s) => !s.done)
-    if (i >= 0) {
-      const name = (await db.exercises.get(exId))?.name ?? 'Next exercise'
-      nextLabel = `${name} · set ${i + 1} of ${list.length}`
-      break
-    }
+  const setsOf = (exId: string) => sets.filter((s) => s.exerciseId === exId).sort((a, b) => a.order - b.order)
+  let next = w.exerciseOrder.find((exId) => setsOf(exId).some((s) => !s.done))
+  const pair = next && pairWith(w.pairs, next)
+  if (next && pair && !setsOf(next).some((s) => s.isWarmup && !s.done)) {
+    const turn = pairTurn(progressOf(setsOf(pair[0])), progressOf(setsOf(pair[1])))
+    if (turn !== null) next = pair[turn]
+  }
+  if (next) {
+    const list = setsOf(next)
+    const name = (await db.exercises.get(next))?.name ?? 'Next exercise'
+    nextLabel = `${name} · set ${list.findIndex((s) => !s.done) + 1} of ${list.length}`
   }
   return { id: w.id, name: w.name, startedAt: w.startedAt, nextLabel }
 }
@@ -40,6 +44,8 @@ async function readWorkout(): Promise<WorkoutInfo | null> {
 let workout: WorkoutInfo | null = null
 let lastSent = ''
 let askedPermission = false
+/** End of the rest the notification was last told about, so its answers about an earlier one can be ignored. */
+let shownRestEnd: number | null = null
 
 async function push() {
   const rest = restTimer.get()
@@ -66,6 +72,7 @@ async function push() {
       if (p.display !== 'granted' && p.display !== 'denied') await LocalNotifications.requestPermissions()
     }
     await WorkoutClock.show(payload)
+    shownRestEnd = payload.restEndAt
   } catch (e) {
     lastSent = '' // retry on the next change
     console.warn('Workout notification failed', e)
@@ -88,8 +95,12 @@ function adopt(restEndAt: number | null | undefined) {
 }
 
 async function reconcile() {
+  const asked = restTimer.get()
   try {
     const s = await WorkoutClock.getState()
+    // A rest started or changed here since isn't known there yet: its answer would cancel the new rest.
+    const rest = restTimer.get()
+    if (rest !== asked || (rest && Math.round(rest.endAt) !== shownRestEnd)) return
     if (s.active) adopt(s.restEndAt ?? null)
   } catch {
     // Plugin unavailable: nothing to reconcile.
@@ -101,6 +112,9 @@ let started = false
 export function startWorkoutClock() {
   if (started) return
   started = true
+  // A rest kept from before a restart was shown back then.
+  const kept = restTimer.get()
+  shownRestEnd = kept && Math.round(kept.endAt)
   void WorkoutClock.addListener('restChanged', (e) => adopt(e.restEndAt ?? null))
   liveQuery(readWorkout).subscribe({
     next: (w) => {

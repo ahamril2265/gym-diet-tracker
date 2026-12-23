@@ -66,7 +66,7 @@ function Builder({
   const minutes = estimateSessionMinutes(
     items.flatMap((e) => {
       const ex = exercises.get(e.exerciseId)
-      return ex ? [{ sets: e.sets, isCompound: ex.isCompound }] : []
+      return ex ? [{ sets: e.sets, isCompound: ex.isCompound, withNext: e.withNext }] : []
     }),
     { compoundSec: settings.restCompoundSec, accessorySec: settings.restAccessorySec },
   )
