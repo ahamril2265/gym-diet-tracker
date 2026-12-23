@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BookOpen, CalendarDays, ChevronRight, Pencil, Play, Plus, Sparkles } from 'lucide-react'
+import { BookOpen, CalendarDays, Pencil, Play, Plus, Sparkles } from 'lucide-react'
 import { Link } from 'react-router'
 import { Button, ButtonLink } from '../../components/Button'
 import { Chip } from '../../components/Chip'
@@ -8,22 +8,14 @@ import { ScreenHeader } from '../../components/ScreenHeader'
 import { ScreenSkeleton } from '../../components/Skeleton'
 import { db } from '../../db/db'
 import { MUSCLE_LABEL } from '../../db/seed/exercises'
-import type { Exercise, Settings, SplitDay, Workout } from '../../db/types'
+import type { Exercise, Settings, SplitDay } from '../../db/types'
 import { useActiveSplit, useActiveWorkout, useExerciseMap, useSettings } from '../../hooks/useAppData'
-import { withTotals } from '../../lib/calc/load'
-import { volume } from '../../lib/calc/strength'
 import { estimateSessionMinutes } from '../../lib/calc/workoutTime'
-import { fromISODate, WEEK_ORDER, WEEKDAY_SHORT } from '../../lib/date'
-import { formatDuration, formatShortDate, formatVolume } from '../../lib/format'
+import { WEEK_ORDER, WEEKDAY_SHORT } from '../../lib/date'
 import { ResumeCard } from '../workout/ResumeCard'
 import { useStartWorkout } from '../workout/useStartWorkout'
 import { useRotationPlan } from './useRotationPlan'
-
-interface HistoryRow {
-  workout: Workout
-  volumeKg: number
-  sets: number
-}
+import { HistoryList, historyRows, type HistoryRow } from './WorkoutHistory'
 
 function useHistory(limit = 20): HistoryRow[] | undefined {
   return useLiveQuery(async () => {
@@ -33,12 +25,7 @@ function useHistory(limit = 20): HistoryRow[] | undefined {
       .filter((w) => w.endedAt !== null)
       .limit(limit)
       .toArray()
-    const exercises = new Map((await db.exercises.toArray()).map((e) => [e.id, e]))
-    const sets = withTotals(await db.sets.where('workoutId').anyOf(workouts.map((w) => w.id)).toArray(), exercises)
-    return workouts.map((workout) => {
-      const own = sets.filter((s) => s.workoutId === workout.id)
-      return { workout, volumeKg: volume(own), sets: own.filter((s) => s.done && !s.isWarmup).length }
-    })
+    return historyRows(workouts)
   })
 }
 
@@ -135,31 +122,20 @@ export default function TrainScreen() {
       </section>
 
       <section aria-labelledby="history-h" className="flex flex-col gap-3">
-        <h2 id="history-h" className="h-display text-[26px]">
-          History
-        </h2>
+        <div className="flex items-center justify-between gap-3">
+          <h2 id="history-h" className="h-display text-[26px]">
+            History
+          </h2>
+          {history.length > 0 && (
+            <ButtonLink to="/train/history" variant="ghost" size="sm" aria-label="See all workouts">
+              See all
+            </ButtonLink>
+          )}
+        </div>
         {history.length === 0 ? (
           <p className="card p-5 text-[14px] text-muted">Finished workouts show up here.</p>
         ) : (
-          <ul className="card divide-y divide-divider overflow-hidden">
-            {history.map((h) => (
-              <li key={h.workout.id}>
-                <Link
-                  to={`/workout/${h.workout.id}`}
-                  className="flex min-h-[64px] items-center gap-3 px-4 py-3 active:bg-surface-2"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[15px] font-extrabold">{h.workout.name}</p>
-                    <p className="num text-[13px] font-semibold text-muted">
-                      {formatShortDate(fromISODate(h.workout.date))} · {formatDuration((h.workout.endedAt ?? 0) - h.workout.startedAt)} ·{' '}
-                      {formatVolume(h.volumeKg, settings.weightUnit)} · {h.sets} sets
-                    </p>
-                  </div>
-                  <ChevronRight size={18} className="shrink-0 text-faint" aria-hidden="true" />
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <HistoryList rows={history} unit={settings.weightUnit} />
         )}
       </section>
     </div>

@@ -115,6 +115,17 @@ export async function historyBestsFor(exerciseId: string, workout: Pick<Workout,
   return bestsOf(withTotals(sets, new Map(ex ? [[ex.id, ex]] : [])))
 }
 
+/** The finished workout before this one of the same routine (same name for workouts without one), with its sets. */
+export async function previousSession(workout: Pick<Workout, 'startedAt' | 'splitDayId' | 'name'>): Promise<{ workout: Workout; sets: WorkoutSet[] } | null> {
+  const before = await db.workouts
+    .where('startedAt')
+    .below(workout.startedAt)
+    .reverse()
+    .filter((w) => w.endedAt !== null && (workout.splitDayId ? w.splitDayId === workout.splitDayId : w.name === workout.name))
+    .first()
+  return before ? { workout: before, sets: await db.sets.where('workoutId').equals(before.id).toArray() } : null
+}
+
 /** PREVIOUS sets, today's suggestion and personal bests for one exercise, relative to `workout`. */
 export async function exerciseHistory(
   exerciseId: string,
