@@ -1,4 +1,4 @@
-import { ArrowLeftRight, ArrowRight, Check, ChevronRight, CopyPlus, Disc3, NotebookPen, Plus, Trash, TrendingUp } from 'lucide-react'
+import { ArrowLeftRight, ArrowRight, Check, ChevronRight, CopyPlus, Disc3, Info, NotebookPen, Plus, Trash, TrendingUp } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { BottomSheet } from '../../components/BottomSheet'
 import { Button, IconButton } from '../../components/Button'
@@ -14,6 +14,7 @@ import { loggedSets, type LoggedSet, type Suggestion } from '../../lib/calc/sugg
 import { haptic, unlockAudio } from '../../lib/feedback'
 import { formatSet, formatShortDate, formatTarget, formatWeightValue } from '../../lib/format'
 import { weightToKg } from '../../lib/units'
+import { ExerciseGuideSheet } from '../exercises/ExerciseGuide'
 import { LoadSheet } from './LoadSheet'
 import { PlateSheet } from './PlateSheet'
 import { SetValueInput } from './SetValueInput'
@@ -53,6 +54,7 @@ export function ExerciseCard(props: ExerciseCardProps) {
   const [notesOpen, setNotesOpen] = useState(note !== '' || previousNote !== null)
   const [loadOpen, setLoadOpen] = useState(false)
   const [platesOpen, setPlatesOpen] = useState(false)
+  const [guideOpen, setGuideOpen] = useState(false)
   const flushNote = useRef<(() => Promise<void>) | null>(null)
   const [needsReps, setNeedsReps] = useState<string | null>(null)
   const repsRefs = useRef(new Map<string, HTMLInputElement>())
@@ -91,8 +93,12 @@ export function ExerciseCard(props: ExerciseCardProps) {
     <section aria-labelledby={nameId} className="card p-4">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
-          <h2 id={nameId} className="h-display text-[28px]">
-            {exercise.name}
+          <h2 className="h-display text-[28px]">
+            <button type="button" onClick={() => setGuideOpen(true)} className="min-h-[44px] text-left uppercase active:text-accent">
+              <span id={nameId}>{exercise.name}</span>
+              <Info size={20} className="mb-1 ml-2 inline text-accent" aria-hidden="true" />
+              <span className="sr-only">: how to do it</span>
+            </button>
           </h2>
           <p className="text-[13px] font-bold text-muted">
             {MUSCLE_LABEL[exercise.muscle]} · {EQUIPMENT_LABEL[exercise.equipment]} ·{' '}
@@ -182,6 +188,7 @@ export function ExerciseCard(props: ExerciseCardProps) {
           )}
         </div>
       )}
+      <ExerciseGuideSheet exercise={exercise} open={guideOpen} onClose={() => setGuideOpen(false)} />
       <PlateSheet
         open={platesOpen}
         onClose={() => setPlatesOpen(false)}

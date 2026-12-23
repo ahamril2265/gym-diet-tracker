@@ -9,6 +9,7 @@ import { EQUIPMENT_LABEL, MUSCLE_LABEL } from '../../db/seed/exercises'
 import type { Exercise } from '../../db/types'
 import { useExerciseMap } from '../../hooks/useAppData'
 import { ExerciseForm } from './ExerciseForm'
+import { ExerciseGuide } from './ExerciseGuide'
 import { ExerciseList } from './ExerciseList'
 
 export default function ExerciseLibraryScreen() {
@@ -33,7 +34,7 @@ export default function ExerciseLibraryScreen() {
           New
         </Button>
       </header>
-      <p className="px-4 pt-2 text-[13px] text-faint">Tap an exercise to see its alternatives. Custom exercises can be edited.</p>
+      <p className="px-4 pt-2 text-[13px] text-faint">Tap an exercise to see how to do it and its alternatives. Custom exercises can be edited.</p>
 
       <div className="mt-1 rounded-card bg-surface">
         <ExerciseList
@@ -47,10 +48,11 @@ export default function ExerciseLibraryScreen() {
 
       <BottomSheet open={viewing !== null} onClose={() => setViewing(null)} title={viewing?.name ?? ''}>
         {viewing && library && (
-          <div className="flex flex-col gap-3 p-4">
+          <div className="flex flex-col gap-4 p-4 pb-8">
             <p className="text-[14px] font-bold text-muted">
               {MUSCLE_LABEL[viewing.muscle]} · {EQUIPMENT_LABEL[viewing.equipment]} · {viewing.isCompound ? 'Compound' : 'Isolation'} · Built-in
             </p>
+            <ExerciseGuide exercise={viewing} />
             <AlternativesList title="Alternatives" items={alternativesFor(viewing.id, library)} />
             <p className="text-[12px] text-faint">
               Built-in alternatives can’t be changed. To link one of your own exercises, edit it and add {viewing.name} as an alternative.

@@ -68,6 +68,11 @@ export function PrivacyNotice() {
           <A href={`${OFF_URL}/privacy`}>privacy policy</A>.
         </li>
         <li>
+          <strong>Exercise names → YouTube</strong>, only when you tap Watch a video. It opens a YouTube search for that
+          exercise in your browser or the YouTube app, and Google’s{' '}
+          <A href="https://policies.google.com/privacy">privacy policy</A> applies there.
+        </li>
+        <li>
           <strong>Loading the app → our web host.</strong> Like every website, the host records basic server logs (IP
           address, browser type, time, page) for security and reliability, kept for a short period under the host’s own
           policy. We don’t use them to identify or profile anyone.

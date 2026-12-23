@@ -1,0 +1,336 @@
+import type { GuideRow } from './types'
+
+/** [main muscles, helpers, cues, mistakes]: muscles separated by spaces, the rest by "|". */
+export const lowerGuides: Record<string, GuideRow> = {
+  // ---------------------------------------------------------------- Quads
+  'back-squat': [
+    'quads glutes',
+    'hamstrings adductors lower-back abs',
+    'Rest the bar on your upper back, feet about shoulder-width apart|Breathe in and tighten your stomach|Sit down between your hips, knees in line with your toes|Push through your whole foot to stand up',
+    'Letting your knees cave inward|Lifting your heels off the floor',
+  ],
+  'front-squat': [
+    'quads',
+    'glutes abs mid-back',
+    'Rest the bar on the front of your shoulders, elbows high|Keep your chest up|Sit straight down between your heels|Stand up while driving your elbows up',
+    'Dropping your elbows, so the bar rolls forward|Leaning forward out of the bottom',
+  ],
+  'leg-press': [
+    'quads glutes',
+    'hamstrings adductors',
+    'Put your feet shoulder-width apart in the middle of the plate|Keep your lower back flat on the pad|Lower until your knees are at about 90°|Push through your whole foot, stopping just before your knees lock',
+    'Lowering so far that your hips curl off the pad|Snapping your knees straight',
+  ],
+  'hack-squat': [
+    'quads',
+    'glutes adductors',
+    'Stand with your back flat on the pad, feet slightly forward|Release the safety handles|Lower until your thighs are about level with the plate|Push up without locking your knees hard',
+    'Letting your knees fall inward|Lifting your heels',
+  ],
+  'goblet-squat': [
+    'quads glutes',
+    'abs adductors',
+    'Hold one dumbbell upright against your chest|Stand with your feet a little wider than your hips|Sit down until your elbows are between your knees|Push the floor away to stand',
+    'Letting the dumbbell pull you forward|Stopping high because your heels lift',
+  ],
+  'bulgarian-split-squat': [
+    'quads glutes',
+    'hamstrings adductors',
+    'Put the top of your back foot on a bench|Step far enough forward that your front heel stays down|Lower straight down until your front thigh is about level|Push through your front foot',
+    'Pushing off your back leg|Standing on a tightrope: keep your feet hip-width apart',
+  ],
+  'walking-lunge': [
+    'quads glutes',
+    'hamstrings adductors',
+    'Take a long step forward|Lower until your back knee is just above the floor|Push through your front foot|Bring your back leg forward into the next step',
+    'Taking steps so short that your heel lifts|Letting your front knee fall inward',
+  ],
+  'leg-extension': [
+    'quads',
+    '',
+    'Line your knees up with the machine’s pivot|Set the pad just above your ankles|Straighten your legs and squeeze for a moment|Lower slowly',
+    'Kicking the weight up fast|Lifting your hips off the seat',
+  ],
+  'smith-squat': [
+    'quads glutes',
+    'hamstrings adductors',
+    'Rest the bar on your upper back|Put your feet slightly in front of the bar|Lower until your thighs are about level with the floor|Push up through your whole foot',
+    'Putting your feet so far forward that your back rounds|Forgetting to set the safety stops',
+  ],
+  'reverse-lunge': [
+    'quads glutes',
+    'hamstrings adductors',
+    'Stand tall with the dumbbells at your sides|Step back and lower until your back knee is just above the floor|Keep most of your weight on your front foot|Push through it to return',
+    'Pushing off your back foot|Leaning far forward',
+  ],
+  'box-squat': [
+    'glutes quads',
+    'hamstrings adductors lower-back',
+    'Set a sturdy box at about knee height|Push your hips back and sit down with control|Pause on the box without relaxing|Drive up through your heels',
+    'Dropping onto the box|Rocking forward to get up',
+  ],
+  'pendulum-squat': [
+    'quads',
+    'glutes adductors',
+    'Put your shoulders under the pads and your feet mid-plate|Release the safety|Lower as deep as you can with your back on the pad|Push up without snapping your knees',
+    'Cutting the depth short|Letting your hips lift off the pad',
+  ],
+  'belt-squat': [
+    'quads glutes',
+    'adductors',
+    'Put the belt low around your hips|Stand with your feet shoulder-width apart|Sit down with your chest up|Push the floor away to stand',
+    'Leaning on the handles to pull yourself up|Letting your knees fall inward',
+  ],
+  'kb-goblet-squat': [
+    'quads glutes',
+    'abs adductors',
+    'Hold the kettlebell by its sides against your chest|Keep your chest up and elbows in|Sit down between your knees|Stand up through your whole foot',
+    'Letting the kettlebell drift away from you|Rounding your back at the bottom',
+  ],
+  'bodyweight-squat': [
+    'quads glutes',
+    'hamstrings adductors',
+    'Stand with your feet shoulder-width apart|Reach your arms forward for balance|Sit down until your thighs are about level with the floor|Stand up and squeeze your glutes',
+    'Lifting your heels|Letting your knees fall inward',
+  ],
+  'single-leg-press': [
+    'quads glutes',
+    'hamstrings adductors',
+    'Put one foot in the middle of the plate|Keep your hips level and your back flat on the pad|Lower until your knee is at about 90°|Push up without locking your knee hard',
+    'Twisting your hips to one side|Starting with half your two-leg weight; go lighter first',
+  ],
+  'smith-split-squat': [
+    'quads glutes',
+    'hamstrings adductors',
+    'Rest the bar on your upper back and step one foot forward|Keep your feet hip-width apart|Lower straight down until your back knee is near the floor|Push through your front foot',
+    'Stepping so short that your front heel lifts|Pushing with your back leg',
+  ],
+  'barbell-lunge': [
+    'quads glutes',
+    'hamstrings adductors abs',
+    'Rest the bar on your upper back|Take a long step and lower under control|Stop with your back knee just above the floor|Push through your front foot to return',
+    'Starting with a weight you can’t balance|Letting your body tip forward',
+  ],
+  'db-step-up': [
+    'quads glutes',
+    'hamstrings',
+    'Use a box or bench at about knee height|Put your whole foot on it|Stand up using your top leg|Lower slowly with the same leg',
+    'Jumping off the bottom foot|Using a box so high that your back rounds',
+  ],
+  'sissy-squat': [
+    'quads',
+    'hip-flexors abs',
+    'Hold something steady for balance|Rise onto your toes and lean back|Bend your knees forward while your hips stay straight|Come back up by straightening your knees',
+    'Bending at your hips|Going deep before your knees are used to it',
+  ],
+  'wall-sit': [
+    'quads',
+    'glutes',
+    'Lean your back flat against a wall|Slide down until your knees are at about 90°|Keep your feet flat and hands off your legs|Breathe steadily for the whole hold',
+    'Pushing on your thighs with your hands|Sliding up as you get tired',
+  ],
+
+  // ---------------------------------------------------------------- Hamstrings
+  'romanian-deadlift': [
+    'hamstrings glutes',
+    'lower-back forearms',
+    'Stand tall with the bar at your thighs, knees slightly bent|Push your hips back and slide the bar down your legs|Stop when your hamstrings are stretched, usually below your knees|Push your hips forward to stand',
+    'Bending your knees like a squat|Letting the bar drift away from your legs',
+  ],
+  'good-morning': [
+    'hamstrings lower-back',
+    'glutes',
+    'Rest a light bar on your upper back|Keep your knees slightly bent|Push your hips back until your body is near level|Squeeze your glutes to stand up',
+    'Rounding your back|Starting heavy: learn it with an empty bar',
+  ],
+  'lying-leg-curl': [
+    'hamstrings',
+    'calves',
+    'Line your knees up with the machine’s pivot|Keep your hips pressed into the pad|Curl your heels toward your glutes|Lower slowly until your legs are almost straight',
+    'Lifting your hips to finish the rep|Letting the weight drop',
+  ],
+  'seated-leg-curl': [
+    'hamstrings',
+    'calves',
+    'Line your knees up with the pivot and lock the thigh pad down|Pull your heels under the seat|Squeeze for a moment|Return slowly until your legs are almost straight',
+    'Leaving the thigh pad loose|Rushing the way back',
+  ],
+  'db-romanian-deadlift': [
+    'hamstrings glutes',
+    'lower-back forearms',
+    'Hold the dumbbells in front of your thighs|Push your hips back with softly bent knees|Lower the dumbbells close to your legs until you feel a stretch|Push your hips forward to stand',
+    'Rounding your back to reach lower|Squatting the weight down',
+  ],
+  'back-extension': [
+    'lower-back',
+    'glutes hamstrings',
+    'Set the pad just below your hip bones|Lower with a flat back|Squeeze your glutes to come up|Stop when your body is in a straight line',
+    'Arching far past straight at the top|Swinging up and down',
+  ],
+  'stiff-leg-deadlift': [
+    'hamstrings',
+    'glutes lower-back forearms',
+    'Stand with your legs almost straight|Push your hips back and lower the bar close to your legs|Keep your back flat the whole way|Stand up by pushing your hips forward',
+    'Rounding your back to touch the floor|Locking your knees hard',
+  ],
+  'smith-romanian-deadlift': [
+    'hamstrings glutes',
+    'lower-back forearms',
+    'Stand close to the bar and lift it to your thighs|Push your hips back, knees slightly bent|Lower until your hamstrings are stretched|Push your hips forward to stand',
+    'Standing too far from the bar|Bending your knees more as you go down',
+  ],
+  'kb-romanian-deadlift': [
+    'hamstrings glutes',
+    'lower-back forearms',
+    'Hold the kettlebell in front of your thighs|Push your hips back with a flat back|Lower it between your shins|Squeeze your glutes to stand up',
+    'Reaching down with your arms instead of your hips|Rounding your shoulders forward',
+  ],
+  'single-leg-rdl': [
+    'hamstrings glutes',
+    'lower-back abs calves',
+    'Stand on one leg with that knee slightly bent|Tip forward while your other leg goes straight back|Keep your hips level with the floor|Return by pushing your hips forward',
+    'Opening your hip to the side|Going fast and losing your balance',
+  ],
+  'standing-leg-curl': [
+    'hamstrings',
+    'calves',
+    'Line your knee up with the machine’s pivot|Hold the handles and stand tall|Curl your heel toward your glutes|Lower slowly',
+    'Swinging your hip to help|Leaning far forward',
+  ],
+  'band-leg-curl': [
+    'hamstrings',
+    'calves',
+    'Anchor the band low and loop it around your ankle or ankles|Lie face down, or sit facing the anchor|Curl your heels toward your glutes|Return slowly',
+    'Letting the band snap back|Lifting your hips off the floor',
+  ],
+  'nordic-curl': [
+    'hamstrings',
+    'glutes calves',
+    'Kneel on something soft with your ankles held down|Keep your body straight from knees to head|Lower forward as slowly as you can|Catch yourself with your hands and push back up',
+    'Bending at your hips|Doing many reps in your first week: it makes you very sore',
+  ],
+
+  // ---------------------------------------------------------------- Glutes
+  'hip-thrust': [
+    'glutes',
+    'hamstrings quads',
+    'Rest your upper back on a bench with the padded bar over your hips|Put your feet flat so your shins are upright at the top|Push your hips up until your body is level|Tuck your chin and squeeze your glutes',
+    'Arching your lower back at the top|Pushing through your toes',
+  ],
+  'glute-bridge': [
+    'glutes',
+    'hamstrings abs',
+    'Lie on your back with your knees bent and feet flat|Push your hips up by squeezing your glutes|Stop when your body is straight from knees to shoulders|Lower slowly',
+    'Arching your lower back to go higher|Putting your feet too far away',
+  ],
+  'cable-kickback': [
+    'glutes',
+    'hamstrings',
+    'Attach the cuff to your ankle at a low pulley|Hold the frame and lean slightly forward|Push your leg straight back and squeeze|Return slowly',
+    'Arching your lower back|Swinging your leg',
+  ],
+  'hip-abduction': [
+    'glutes',
+    '',
+    'Sit with your back on the pad, knees together|Push your knees apart as far as is comfortable|Hold for a moment|Return slowly without letting the weights touch',
+    'Bouncing at the end|Letting the weight pull your knees in fast',
+  ],
+  'sumo-deadlift': [
+    'glutes adductors',
+    'quads hamstrings lower-back forearms',
+    'Take a wide stance with your toes turned out|Grip the bar inside your knees|Push your knees out and your chest up|Push the floor apart to stand',
+    'Letting your knees cave in|Your hips shooting up first',
+  ],
+  'smith-hip-thrust': [
+    'glutes',
+    'hamstrings quads',
+    'Place the bench so the padded bar sits over your hips|Rest your upper back on the bench|Push up until your body is level|Squeeze, then lower slowly',
+    'Not using a pad|Arching your back instead of using your glutes',
+  ],
+  'machine-hip-thrust': [
+    'glutes',
+    'hamstrings quads',
+    'Set the belt or pad snugly over your hips|Put your feet flat, about hip-width apart|Push up until your hips are straight|Hold for a moment and lower slowly',
+    'Pushing through your toes|Stopping before your hips are straight',
+  ],
+  'db-hip-thrust': [
+    'glutes',
+    'hamstrings quads',
+    'Rest your upper back on a bench and hold a dumbbell on your hips|Keep your feet flat|Push up until your body is level|Squeeze your glutes at the top',
+    'Letting the dumbbell roll: hold it with both hands|Looking up and arching your back',
+  ],
+  'single-leg-glute-bridge': [
+    'glutes',
+    'hamstrings abs',
+    'Lie on your back with one foot flat and the other leg up|Push your hips up using the bottom leg|Keep your hips level|Lower slowly',
+    'Letting one hip drop|Pushing with your lower back',
+  ],
+  'cable-pull-through': [
+    'glutes hamstrings',
+    'lower-back',
+    'Stand facing away from a low pulley, rope between your legs|Push your hips back and let the rope pull your hands through|Squeeze your glutes to stand tall|Keep your arms relaxed',
+    'Squatting instead of pushing your hips back|Pulling the rope with your arms',
+  ],
+  'machine-kickback': [
+    'glutes',
+    'hamstrings',
+    'Put your foot in the middle of the plate and hold the handles|Keep your back flat and stomach tight|Push back until your leg is nearly straight|Return slowly',
+    'Arching your lower back|Letting the weights slam',
+  ],
+  'cable-hip-abduction': [
+    'glutes',
+    '',
+    'Attach the cuff to your outside ankle at a low pulley|Stand tall and hold the frame|Move your leg out to the side|Return slowly and keep the cable tight',
+    'Leaning far to the other side|Swinging your leg',
+  ],
+  'band-lateral-walk': [
+    'glutes',
+    'quads',
+    'Put the band around your ankles or just above your knees|Bend your knees slightly and stay low|Take small steps to the side|Keep the band tight between steps',
+    'Letting your knees fall inward|Dragging your back foot',
+  ],
+  'hip-adduction': [
+    'adductors',
+    '',
+    'Sit with your back on the pad and your legs apart|Squeeze your knees together|Hold for a moment|Open slowly to a comfortable stretch',
+    'Setting the start position too wide|Slamming your knees together',
+  ],
+
+  // ---------------------------------------------------------------- Calves
+  'standing-calf-raise': [
+    'calves',
+    '',
+    'Put the balls of your feet on the edge, legs straight|Lower your heels until you feel a stretch|Push up as high as you can|Hold for a moment at the top',
+    'Bouncing at the bottom|Bending your knees to help',
+  ],
+  'seated-calf-raise': [
+    'calves',
+    '',
+    'Set the pad just above your knees|Put the balls of your feet on the edge|Lower your heels for a stretch|Push up high and pause',
+    'Doing short, fast reps|Pulling the pad up with your hands',
+  ],
+  'smith-calf-raise': [
+    'calves',
+    '',
+    'Stand on a step or plate with the bar on your upper back|Keep your legs straight|Lower your heels below the step|Push up high and pause',
+    'Standing on something that can tip|Rolling onto your little toes',
+  ],
+  'db-calf-raise': [
+    'calves',
+    'forearms',
+    'Hold the dumbbells and stand on a step|Lower your heels until you feel a stretch|Push up as high as you can|Lower slowly',
+    'Rushing the reps|Leaning forward',
+  ],
+  'leg-press-calf-raise': [
+    'calves',
+    '',
+    'Put the balls of your feet on the bottom edge of the plate|Keep the safety on and your legs almost straight|Let your toes come back for a stretch|Push the plate away with your toes',
+    'Locking your knees hard|Letting your feet slip: move them up if they do',
+  ],
+  'single-leg-calf-raise': [
+    'calves',
+    '',
+    'Stand on one foot on a step and hold something for balance|Lower your heel below the step|Push up as high as you can|Hold for a moment and lower slowly',
+    'Bouncing|Pulling yourself up with your arms',
+  ],
+}
