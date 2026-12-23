@@ -227,12 +227,26 @@ const WORD_SYNONYMS: Record<string, string> = {
   ez: 'ez',
 }
 
+/** Short names that fit several exercises but usually mean one. */
+const USUAL_MEANING: Record<string, string> = {
+  'chest press': 'machine-chest-press',
+  'cable row': 'seated-cable-row',
+  'seated row': 'seated-cable-row',
+  'dumbbell row': 'db-row',
+  'one arm row': 'db-row',
+  'rear delt raise': 'rear-delt-fly',
+  'overhead extension': 'overhead-tricep-extension',
+  'split squat': 'bulgarian-split-squat',
+  'leg raise': 'hanging-leg-raise',
+}
+
 /** Lowercase words with synonyms expanded and simple plurals removed ("DB Curls" → ["dumbbell", "curl"]). */
 export function nameWords(name: string): string[] {
   return name
     .toLowerCase()
     .replace(/\(.*?\)/g, ' ')
     .replace(/&/g, ' and ')
+    .replace(/smith machine/g, 'smith')
     .split(/[^a-z0-9]+/)
     .filter(Boolean)
     .flatMap((w) => (WORD_SYNONYMS[w] ?? w).split(' '))
@@ -240,12 +254,13 @@ export function nameWords(name: string): string[] {
 }
 
 /**
- * Matches a name to the library: exact words, same words in any order, the only exercise containing all of
- * its words ("DB Row" → One-arm Dumbbell Row), then a close spelling. Anything ambiguous stays unmatched.
+ * Matches a name to the library: exact words, same words in any order, a usual short name ("DB Row" → One-arm
+ * Dumbbell Row), the only exercise containing all of its words, then a close spelling. Anything ambiguous stays unmatched.
  */
 export function libraryMatcher(library: Exercise[]): (name: string) => Exercise | null {
   const exact = new Map<string, Exercise>()
   const sorted = new Map<string, Exercise>()
+  const usual = new Map(Object.entries(USUAL_MEANING).map(([k, id]) => [nameWords(k).sort().join(''), library.find((e) => e.id === id)]))
   const wordSets = library.map((e) => ({ e, words: new Set(nameWords(e.name)) }))
   for (const e of library) {
     const words = nameWords(e.name)
@@ -256,7 +271,8 @@ export function libraryMatcher(library: Exercise[]): (name: string) => Exercise 
     const words = nameWords(name)
     const key = words.join('')
     if (!key) return null
-    const hit = exact.get(key) ?? sorted.get([...words].sort().join(''))
+    const anyOrder = [...words].sort().join('')
+    const hit = exact.get(key) ?? sorted.get(anyOrder) ?? usual.get(anyOrder)
     if (hit) return hit
     if (words.length >= 2) {
       const containing = wordSets.filter((x) => words.every((w) => x.words.has(w)))

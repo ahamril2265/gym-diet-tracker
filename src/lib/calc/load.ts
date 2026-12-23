@@ -10,17 +10,19 @@ import { round } from '../units'
 const BAR_KG = { barbell: 20, 'ez-bar': 10, smith: 15 } as const
 
 /** Held as one dumbbell, or worked one arm at a time. */
-const ONE_DUMBBELL = new Set(['goblet-squat', 'db-row', 'db-swing'])
+const ONE_DUMBBELL = new Set(['goblet-squat', 'db-row', 'db-swing', 'db-pullover', 'concentration-curl', 'db-overhead-extension', 'db-kickback', 'db-hip-thrust'])
 /** Machines loaded with plates on both sides (sled weight unknown, so 0 until set). */
-const PLATE_MACHINES = new Set(['leg-press', 'hack-squat'])
+const PLATE_MACHINES = new Set(['leg-press', 'hack-squat', 'pendulum-squat', 'single-leg-press', 'leg-press-calf-raise'])
 /** Barbell lifts loaded at one end only. */
-const ONE_END = new Set(['t-bar-row'])
+const ONE_END = new Set(['t-bar-row', 'landmine-press'])
+/** Bars that aren't the usual weight for their kind. */
+const OTHER_BAR_KG: Record<string, number> = { 'trap-bar-deadlift': 25 }
 
 /** How an exercise is counted until the user chooses: plates on one side for bars, each dumbbell, else the full weight. */
 export function defaultLoadRule(ex: Pick<Exercise, 'id' | 'equipment'>): LoadRule {
   if (ONE_END.has(ex.id)) return { mode: 'total', barKg: 0 }
   if (PLATE_MACHINES.has(ex.id)) return { mode: 'side', barKg: 0 }
-  if (ex.equipment === 'barbell' || ex.equipment === 'ez-bar' || ex.equipment === 'smith') return { mode: 'side', barKg: BAR_KG[ex.equipment] }
+  if (ex.equipment === 'barbell' || ex.equipment === 'ez-bar' || ex.equipment === 'smith') return { mode: 'side', barKg: OTHER_BAR_KG[ex.id] ?? BAR_KG[ex.equipment] }
   if (ex.equipment === 'dumbbell' && !ONE_DUMBBELL.has(ex.id)) return { mode: 'each', barKg: 0 }
   return { mode: 'total', barKg: 0 }
 }

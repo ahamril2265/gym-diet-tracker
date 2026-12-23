@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NON_MUSCLE_GROUPS, SEED_EXERCISES } from './exercises'
+import { EXTRA_EXERCISE_IDS, NON_MUSCLE_GROUPS, SEED_EXERCISES } from './exercises'
 import { SPLIT_TEMPLATES } from './splitTemplates'
 
 const seedIds = new Set(SEED_EXERCISES.map((e) => e.id))
@@ -9,6 +9,10 @@ describe('split templates', () => {
   it('only use exercises from the seed list', () => {
     const missing = allExercises.filter(({ e }) => !seedIds.has(e[0])).map(({ template, day, e }) => `${template}/${day}: ${e[0]}`)
     expect(missing).toEqual([])
+  })
+
+  it('never need an exercise that can be left out for a custom one of the same name', () => {
+    expect(allExercises.filter(({ e }) => EXTRA_EXERCISE_IDS.has(e[0]))).toEqual([])
   })
 
   it('have sets > 0 and repMin <= repMax', () => {
@@ -33,8 +37,9 @@ describe('split templates', () => {
 })
 
 describe('seed exercises', () => {
-  it('have unique ids', () => {
+  it('have unique ids and names', () => {
     expect(seedIds.size).toBe(SEED_EXERCISES.length)
+    expect(new Set(SEED_EXERCISES.map((e) => e.name.toLowerCase())).size).toBe(SEED_EXERCISES.length) // names too
   })
 
   it('mark cardio and mobility as non-muscle groups', () => {

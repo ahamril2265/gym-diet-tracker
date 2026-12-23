@@ -1,8 +1,10 @@
 import type { AppDB } from './db'
 import { DEFAULT_SETTINGS } from './defaults'
-import { EXERCISE_SEED_VERSION, SEED_EXERCISES } from './seed/exercises'
+import { EXERCISE_SEED_VERSION, EXTRA_EXERCISE_IDS, SEED_EXERCISES } from './seed/exercises'
 import { FOOD_SEED_VERSION, SEED_FOODS } from './seed/indianFoods'
 import type { Settings } from './types'
+
+const nameKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '')
 
 /**
  * Runs once per launch before the UI renders: makes sure the settings row exists
@@ -16,8 +18,11 @@ export async function initDb(db: AppDB): Promise<Settings> {
     if (!stored || Object.keys(DEFAULT_SETTINGS).some((k) => !(k in stored))) await db.settings.put(settings)
 
     if ((settings.seedVersions.exercises ?? 0) < EXERCISE_SEED_VERSION) {
-      const existing = new Set(await db.exercises.toCollection().primaryKeys())
-      await db.exercises.bulkAdd(SEED_EXERCISES.filter((e) => !existing.has(e.id)))
+      const present = await db.exercises.toArray()
+      const existing = new Set(present.map((e) => e.id))
+      // Someone who already made "Kettlebell Swing" themselves keeps theirs, with its history, instead of two.
+      const customNames = new Set(present.filter((e) => e.custom).map((e) => nameKey(e.name)))
+      await db.exercises.bulkAdd(SEED_EXERCISES.filter((e) => !existing.has(e.id) && !(EXTRA_EXERCISE_IDS.has(e.id) && customNames.has(nameKey(e.name)))))
       settings = { ...settings, seedVersions: { ...settings.seedVersions, exercises: EXERCISE_SEED_VERSION } }
       await db.settings.put(settings)
     }

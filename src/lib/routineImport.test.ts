@@ -49,7 +49,16 @@ describe('libraryMatcher', () => {
     expect(match('Plank')?.id).toBe('plank')
     expect(match('Lateral Raises')?.id).toBe('lateral-raise')
     expect(match('Romanian Dedlift')?.id).toBe('romanian-deadlift') // typo
-    expect(match('DB Row')?.id).toBe('db-row') // the only one with both words
+    expect(match('Trap Bar Deadlift')?.id).toBe('trap-bar-deadlift')
+    expect(match('Smith Machine Bench Press')?.id).toBe('smith-bench-press')
+    expect(match('KB Swings')?.id).toBe('kb-swing')
+  })
+
+  it('takes short names that fit several exercises in their usual meaning', () => {
+    expect(match('DB Row')?.id).toBe('db-row')
+    expect(match('Cable Rows')?.id).toBe('seated-cable-row')
+    expect(match('Chest Press')?.id).toBe('machine-chest-press')
+    expect(match('Leg Raises')?.id).toBe('hanging-leg-raise')
   })
 
   it("doesn't guess wildly", () => {

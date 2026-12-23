@@ -1,7 +1,7 @@
 import type { Equipment, Exercise, Muscle } from '../types'
 
 /** Bump when this list changes; new ids are added on next launch without touching user edits. */
-export const EXERCISE_SEED_VERSION = 2
+export const EXERCISE_SEED_VERSION = 3
 
 type Row = [id: string, name: string, muscle: Muscle, equipment: Equipment, isCompound: boolean]
 
@@ -106,7 +106,137 @@ const rows: Row[] = [
   ['cat-cow', 'Cat-Cow', 'mobility', 'bodyweight', false],
 ]
 
-export const SEED_EXERCISES: Exercise[] = rows.map(([id, name, muscle, equipment, isCompound]) => ({
+/** Added in seed version 3: more equipment choices for each movement. */
+const extraRows: Row[] = [
+  // Chest
+  ['smith-bench-press', 'Smith Bench Press', 'chest', 'smith', true],
+  ['decline-bench-press', 'Decline Bench Press', 'chest', 'barbell', true],
+  ['decline-db-press', 'Decline Dumbbell Press', 'chest', 'dumbbell', true],
+  ['db-floor-press', 'Dumbbell Floor Press', 'chest', 'dumbbell', true],
+  ['incline-machine-press', 'Incline Machine Press', 'chest', 'machine', true],
+  ['db-fly', 'Dumbbell Fly', 'chest', 'dumbbell', false],
+  ['incline-db-fly', 'Incline Dumbbell Fly', 'chest', 'dumbbell', false],
+  ['low-cable-fly', 'Low-to-high Cable Fly', 'chest', 'cable', false],
+  ['high-cable-fly', 'High-to-low Cable Fly', 'chest', 'cable', false],
+  ['db-pullover', 'Dumbbell Pullover', 'chest', 'dumbbell', false],
+  ['band-chest-press', 'Band Chest Press', 'chest', 'band', true],
+  ['incline-push-up', 'Incline Push-up', 'chest', 'bodyweight', true],
+  ['decline-push-up', 'Decline Push-up', 'chest', 'bodyweight', true],
+  // Back
+  ['trap-bar-deadlift', 'Trap-bar Deadlift', 'back', 'barbell', true],
+  ['rack-pull', 'Rack Pull', 'back', 'barbell', true],
+  ['pendlay-row', 'Pendlay Row', 'back', 'barbell', true],
+  ['smith-row', 'Smith Row', 'back', 'smith', true],
+  ['machine-row', 'Seated Machine Row', 'back', 'machine', true],
+  ['chest-supported-db-row', 'Chest-supported Dumbbell Row', 'back', 'dumbbell', true],
+  ['one-arm-cable-row', 'One-arm Cable Row', 'back', 'cable', true],
+  ['kb-row', 'One-arm Kettlebell Row', 'back', 'kettlebell', true],
+  ['band-row', 'Band Row', 'back', 'band', true],
+  ['inverted-row', 'Inverted Row', 'back', 'bodyweight', true],
+  ['machine-pulldown', 'Machine Pulldown', 'back', 'machine', true],
+  ['close-grip-pulldown', 'Close-grip Pulldown', 'back', 'cable', true],
+  ['band-pulldown', 'Band Pulldown', 'back', 'band', true],
+  ['band-assisted-pull-up', 'Band-assisted Pull-up', 'back', 'band', true],
+  ['machine-pullover', 'Machine Pullover', 'back', 'machine', false],
+  ['kb-clean', 'Kettlebell Clean', 'back', 'kettlebell', true],
+  // Shoulders
+  ['smith-shoulder-press', 'Smith Shoulder Press', 'shoulders', 'smith', true],
+  ['push-press', 'Push Press', 'shoulders', 'barbell', true],
+  ['landmine-press', 'Landmine Press', 'shoulders', 'barbell', true],
+  ['kb-press', 'One-arm Kettlebell Press', 'shoulders', 'kettlebell', true],
+  ['kb-clean-press', 'Kettlebell Clean and Press', 'shoulders', 'kettlebell', true],
+  ['band-shoulder-press', 'Band Shoulder Press', 'shoulders', 'band', true],
+  ['pike-push-up', 'Pike Push-up', 'shoulders', 'bodyweight', true],
+  ['machine-lateral-raise', 'Machine Lateral Raise', 'shoulders', 'machine', false],
+  ['band-lateral-raise', 'Band Lateral Raise', 'shoulders', 'band', false],
+  ['db-front-raise', 'Dumbbell Front Raise', 'shoulders', 'dumbbell', false],
+  ['upright-row', 'Upright Row', 'shoulders', 'barbell', true],
+  ['reverse-pec-deck', 'Reverse Pec Deck', 'shoulders', 'machine', false],
+  ['cable-rear-delt-fly', 'Cable Rear Delt Fly', 'shoulders', 'cable', false],
+  ['band-face-pull', 'Band Face Pull', 'shoulders', 'band', false],
+  // Biceps
+  ['ez-bar-curl', 'EZ-bar Curl', 'biceps', 'ez-bar', false],
+  ['machine-curl', 'Machine Biceps Curl', 'biceps', 'machine', false],
+  ['concentration-curl', 'Concentration Curl', 'biceps', 'dumbbell', false],
+  ['spider-curl', 'Spider Curl', 'biceps', 'dumbbell', false],
+  ['rope-hammer-curl', 'Rope Hammer Curl', 'biceps', 'cable', false],
+  ['band-curl', 'Band Curl', 'biceps', 'band', false],
+  // Triceps
+  ['rope-pushdown', 'Rope Pushdown', 'triceps', 'cable', false],
+  ['band-pushdown', 'Band Pushdown', 'triceps', 'band', false],
+  ['db-skull-crusher', 'Dumbbell Skull Crusher', 'triceps', 'dumbbell', false],
+  ['db-overhead-extension', 'Dumbbell Overhead Extension', 'triceps', 'dumbbell', false],
+  ['db-kickback', 'Dumbbell Kickback', 'triceps', 'dumbbell', false],
+  ['machine-dip', 'Machine Dip', 'triceps', 'machine', true],
+  ['bench-dip', 'Bench Dip', 'triceps', 'bodyweight', true],
+  ['diamond-push-up', 'Diamond Push-up', 'triceps', 'bodyweight', true],
+  // Forearms and traps
+  ['reverse-curl', 'Reverse Curl', 'forearms', 'ez-bar', false],
+  ['reverse-wrist-curl', 'Reverse Wrist Curl', 'forearms', 'dumbbell', false],
+  ['barbell-wrist-curl', 'Barbell Wrist Curl', 'forearms', 'barbell', false],
+  ['barbell-shrug', 'Barbell Shrug', 'traps', 'barbell', false],
+  ['smith-shrug', 'Smith Shrug', 'traps', 'smith', false],
+  // Quads
+  ['box-squat', 'Box Squat', 'quads', 'barbell', true],
+  ['pendulum-squat', 'Pendulum Squat', 'quads', 'machine', true],
+  ['belt-squat', 'Belt Squat', 'quads', 'machine', true],
+  ['kb-goblet-squat', 'Kettlebell Goblet Squat', 'quads', 'kettlebell', true],
+  ['bodyweight-squat', 'Bodyweight Squat', 'quads', 'bodyweight', true],
+  ['single-leg-press', 'Single-leg Press', 'quads', 'machine', true],
+  ['smith-split-squat', 'Smith Split Squat', 'quads', 'smith', true],
+  ['barbell-lunge', 'Barbell Lunge', 'quads', 'barbell', true],
+  ['db-step-up', 'Dumbbell Step-up', 'quads', 'dumbbell', true],
+  ['sissy-squat', 'Sissy Squat', 'quads', 'bodyweight', false],
+  ['wall-sit', 'Wall Sit (seconds)', 'quads', 'bodyweight', false],
+  // Hamstrings
+  ['stiff-leg-deadlift', 'Stiff-leg Deadlift', 'hamstrings', 'barbell', true],
+  ['smith-romanian-deadlift', 'Smith Romanian Deadlift', 'hamstrings', 'smith', true],
+  ['kb-romanian-deadlift', 'Kettlebell Romanian Deadlift', 'hamstrings', 'kettlebell', true],
+  ['single-leg-rdl', 'Single-leg Dumbbell Romanian Deadlift', 'hamstrings', 'dumbbell', true],
+  ['standing-leg-curl', 'Standing Leg Curl', 'hamstrings', 'machine', false],
+  ['band-leg-curl', 'Band Leg Curl', 'hamstrings', 'band', false],
+  ['nordic-curl', 'Nordic Curl', 'hamstrings', 'bodyweight', false],
+  // Glutes
+  ['sumo-deadlift', 'Sumo Deadlift', 'glutes', 'barbell', true],
+  ['smith-hip-thrust', 'Smith Hip Thrust', 'glutes', 'smith', true],
+  ['machine-hip-thrust', 'Machine Hip Thrust', 'glutes', 'machine', true],
+  ['db-hip-thrust', 'Dumbbell Hip Thrust', 'glutes', 'dumbbell', true],
+  ['single-leg-glute-bridge', 'Single-leg Glute Bridge', 'glutes', 'bodyweight', false],
+  ['cable-pull-through', 'Cable Pull-through', 'glutes', 'cable', true],
+  ['machine-kickback', 'Machine Glute Kickback', 'glutes', 'machine', false],
+  ['cable-hip-abduction', 'Cable Hip Abduction', 'glutes', 'cable', false],
+  ['band-lateral-walk', 'Band Lateral Walk', 'glutes', 'band', false],
+  ['hip-adduction', 'Hip Adduction', 'glutes', 'machine', false],
+  // Calves
+  ['smith-calf-raise', 'Smith Calf Raise', 'calves', 'smith', false],
+  ['db-calf-raise', 'Dumbbell Calf Raise', 'calves', 'dumbbell', false],
+  ['leg-press-calf-raise', 'Leg Press Calf Raise', 'calves', 'machine', false],
+  ['single-leg-calf-raise', 'Single-leg Calf Raise', 'calves', 'bodyweight', false],
+  // Abs
+  ['crunch', 'Crunch', 'abs', 'bodyweight', false],
+  ['machine-crunch', 'Machine Crunch', 'abs', 'machine', false],
+  ['bicycle-crunch', 'Bicycle Crunch', 'abs', 'bodyweight', false],
+  ['reverse-crunch', 'Reverse Crunch', 'abs', 'bodyweight', false],
+  ['lying-leg-raise', 'Lying Leg Raise', 'abs', 'bodyweight', false],
+  ['hanging-knee-raise', 'Hanging Knee Raise', 'abs', 'bodyweight', false],
+  ['side-plank', 'Side Plank (seconds per side)', 'abs', 'bodyweight', false],
+  ['cable-woodchop', 'Cable Woodchop', 'abs', 'cable', false],
+  ['suitcase-carry', 'Kettlebell Suitcase Carry', 'abs', 'kettlebell', true],
+  ['turkish-get-up', 'Turkish Get-up', 'abs', 'kettlebell', true],
+  // Cardio
+  ['kb-swing', 'Kettlebell Swing', 'cardio', 'kettlebell', true],
+  ['treadmill-run', 'Treadmill Run (minutes)', 'cardio', 'machine', false],
+  ['bike-steady', 'Exercise Bike (minutes)', 'cardio', 'machine', false],
+  ['elliptical', 'Elliptical (minutes)', 'cardio', 'machine', false],
+  ['bike-sprint', 'Bike Sprint (seconds)', 'cardio', 'machine', false],
+  ['jump-rope', 'Jump Rope (seconds)', 'cardio', 'bodyweight', false],
+  ['burpee', 'Burpee', 'cardio', 'bodyweight', true],
+]
+
+/** Not added when the user already has a custom exercise with the same name (no split template needs these). */
+export const EXTRA_EXERCISE_IDS: ReadonlySet<string> = new Set(extraRows.map((r) => r[0]))
+
+export const SEED_EXERCISES: Exercise[] = [...rows, ...extraRows].map(([id, name, muscle, equipment, isCompound]) => ({
   id,
   name,
   muscle,

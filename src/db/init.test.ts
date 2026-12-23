@@ -36,6 +36,21 @@ describe('initDb', () => {
     expect((await db.exercises.get('bench-press'))?.name).toBe('Flat Bench')
   })
 
+  it("keeps the user's own exercise instead of adding a built-in with the same name", async () => {
+    db = createDb('test-init-custom')
+    await initDb(db)
+    // An install from seed version 2 whose owner had already made one of the version-3 exercises.
+    await db.exercises.bulkDelete(['kb-swing', 'upright-row'])
+    await db.exercises.add({ id: 'custom-1', name: 'kettlebell swing', muscle: 'glutes', equipment: 'kettlebell', isCompound: true, custom: true })
+    const settings = (await db.settings.get('app'))!
+    await db.settings.put({ ...settings, seedVersions: { ...settings.seedVersions, exercises: 2 } })
+
+    await initDb(db)
+    expect(await db.exercises.get('kb-swing')).toBeUndefined()
+    expect(await db.exercises.get('custom-1')).toMatchObject({ name: 'kettlebell swing', muscle: 'glutes' })
+    expect(await db.exercises.get('upright-row')).toMatchObject({ custom: false })
+  })
+
   it('creates default settings and seeds the exercise library once', async () => {
     db = createDb('test-init')
     const settings = await initDb(db)

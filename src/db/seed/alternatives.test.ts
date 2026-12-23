@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Exercise } from '../types'
-import { ALTERNATIVE_GROUPS, alternativesFor } from './alternatives'
+import { ALTERNATIVE_GROUPS, alternativesFor, VARIANT_GROUPS } from './alternatives'
 import { SEED_EXERCISES } from './exercises'
 
 const seedMap = () => new Map(SEED_EXERCISES.map((e) => [e.id, { ...e }]))
@@ -20,11 +20,23 @@ describe('alternative groups', () => {
   })
 })
 
+describe('equipment versions', () => {
+  it('are known exercises, each in one group, with one exercise per kind of equipment', () => {
+    const all = seedMap()
+    const used = VARIANT_GROUPS.flat()
+    expect(used.filter((id) => !all.has(id))).toEqual([])
+    expect(new Set(used).size).toBe(used.length)
+    for (const g of VARIANT_GROUPS) expect(new Set(g.map((id) => all.get(id)!.equipment)).size, g[0]).toBe(g.length)
+  })
+})
+
 describe('alternativesFor', () => {
   it('links every exercise in a group, never itself', () => {
-    const alts = ids(alternativesFor('lateral-raise', seedMap()))
-    expect(alts).toEqual(['cable-lateral-raise'])
-    expect(ids(alternativesFor('lat-pulldown', seedMap())).sort()).toEqual(['chin-up', 'pull-up', 'straight-arm-pulldown'])
+    const alts = ids(alternativesFor('thoracic-rotation', seedMap()))
+    expect(alts).toEqual(['cat-cow'])
+    const lat = ids(alternativesFor('lat-pulldown', seedMap()))
+    expect(lat).toEqual(expect.arrayContaining(['chin-up', 'pull-up', 'straight-arm-pulldown', 'machine-pulldown'])) // from both of its groups
+    expect(lat).not.toContain('lat-pulldown')
   })
 
   it('includes a custom exercise’s own picks and the reverse link, skipping missing ids', () => {
@@ -46,11 +58,22 @@ describe('alternativesFor', () => {
 
   it('orders by same equipment, then same muscle, then name', () => {
     // Bench press (barbell chest): no barbell alternatives in its group, so same-muscle ones come first by name.
-    expect(ids(alternativesFor('bench-press', seedMap()))).toEqual(['db-bench-press', 'machine-chest-press', 'push-up'])
-    // Overhead press (barbell shoulders): custom barbell shoulder exercise first, then the rest by name.
+    expect(ids(alternativesFor('bench-press', seedMap()))).toEqual(['band-chest-press', 'db-bench-press', 'db-floor-press', 'machine-chest-press', 'push-up', 'smith-bench-press'])
+    // Overhead press (barbell shoulders): barbell ones first by name, a custom one among them, then the rest.
     const all = seedMap()
     all.set('custom-z', { id: 'custom-z', name: 'Z Press', muscle: 'shoulders', equipment: 'barbell', isCompound: true, custom: true, alternatives: ['overhead-press'] })
-    expect(ids(alternativesFor('overhead-press', all))).toEqual(['custom-z', 'arnold-press', 'db-shoulder-press', 'machine-shoulder-press'])
+    expect(ids(alternativesFor('overhead-press', all))).toEqual([
+      'landmine-press',
+      'push-press',
+      'custom-z',
+      'arnold-press',
+      'band-shoulder-press',
+      'db-shoulder-press',
+      'machine-shoulder-press',
+      'kb-press',
+      'pike-push-up',
+      'smith-shoulder-press',
+    ])
   })
 
   it('handles an unknown exercise', () => {

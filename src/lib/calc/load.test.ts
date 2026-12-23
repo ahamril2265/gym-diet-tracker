@@ -14,10 +14,12 @@ describe('defaultLoadRule', () => {
     expect(totalKg(20, rule('db-bench-press'))).toBe(40)
     expect(totalKg(45, rule('machine-chest-press'))).toBe(45)
     expect(totalKg(100, rule('leg-press'))).toBe(200)
+    expect(totalKg(20, rule('trap-bar-deadlift'))).toBe(65) // 25 kg bar
+    expect(totalKg(16, rule('kb-swing'))).toBe(16)
   })
 
   it('counts single-dumbbell and one-ended lifts once', () => {
-    for (const id of ['goblet-squat', 'db-row', 'db-swing', 't-bar-row']) expect(totalKg(20, rule(id))).toBe(20)
+    for (const id of ['goblet-squat', 'db-row', 'db-swing', 't-bar-row', 'landmine-press', 'concentration-curl', 'db-hip-thrust']) expect(totalKg(20, rule(id))).toBe(20)
   })
 
   it('always offers the default as one of the choices', () => {
