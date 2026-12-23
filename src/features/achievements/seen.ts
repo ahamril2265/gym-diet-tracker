@@ -24,8 +24,26 @@ function write(ids: Iterable<string>): void {
   }
 }
 
+let quiet = false
+
+/**
+ * Runs something that can earn many badges at once (importing old workouts) without announcing them: whatever is
+ * unlocked afterwards counts as already seen.
+ */
+export async function quietly<T>(fn: () => Promise<T>, load: () => Promise<Badge[]>): Promise<T> {
+  quiet = true
+  try {
+    const result = await fn()
+    write([...(read() ?? []), ...(await load()).filter((b) => b.unlockedOn).map((b) => b.id)])
+    return result
+  } finally {
+    quiet = false
+  }
+}
+
 /** Unlocked badges not announced yet; marks them as announced. */
 export function takeNewlyUnlocked(badges: Badge[]): Badge[] {
+  if (quiet) return []
   const unlocked = badges.filter((b) => b.unlockedOn)
   const seen = read()
   if (!seen) {

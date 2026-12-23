@@ -6,6 +6,7 @@ import { pairsOf } from '../lib/calc/superset'
 import { loadRuleOf, sameRule, totalKg, typedKg, withTotals } from '../lib/calc/load'
 import { toISODate } from '../lib/date'
 import { uid } from '../lib/id'
+import { IMPORT_ID } from '../lib/workoutImport'
 import { db } from './db'
 import type { ISODate, LoadRule, Workout, WorkoutSet } from './types'
 
@@ -264,6 +265,8 @@ export async function setLoadRule(exerciseId: string, rule: LoadRule, recountPas
     const { previous, suggestion } = await historyAndSuggestion(exerciseId, workout, workout.targets[exerciseId] ?? DEFAULT_TARGET)
     const prefilled = new Set([...previous, ...(suggestion?.sets ?? [])].map((s) => s.kg))
     await db.sets.where('exerciseId').equals(exerciseId).modify((s) => {
+      // From another app: never typed here, so its own rule stays.
+      if (s.workoutId.startsWith(IMPORT_ID)) return
       if (recountPast) delete s.load
       else if (s.workoutId !== workoutId) s.load ??= before
       else if (!s.done && s.kg !== null && prefilled.has(s.kg)) s.kg = typedKg(totalKg(s.kg, before), rule)
