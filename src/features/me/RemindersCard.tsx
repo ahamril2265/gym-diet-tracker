@@ -6,6 +6,7 @@ import { updateSettings } from '../../db/actions'
 import type { Settings } from '../../db/types'
 import { testReminderNotification } from '../../lib/reminderEngine'
 import { notificationSupport, REMINDER_INFO, type NotifySupport, type ReminderKind } from '../../lib/reminders'
+import { formatWater, GOAL_STEP_ML, MAX_GOAL_ML } from '../../lib/water'
 import { isNativeApp } from '../../native/platform'
 
 const KINDS: ReminderKind[] = ['workout', 'weighIn', 'water']
@@ -102,19 +103,19 @@ export function RemindersCard({ settings }: { settings: Settings }) {
         <span className="text-[15px] font-bold">Daily water goal</span>
         <div className="flex items-center gap-2">
           <IconButton
-            label="One glass less"
-            disabled={settings.waterGoalGlasses <= 1}
-            onClick={() => void updateSettings({ waterGoalGlasses: settings.waterGoalGlasses - 1 })}
+            label="250 ml less"
+            disabled={settings.waterGoalMl <= GOAL_STEP_ML}
+            onClick={() => void updateSettings({ waterGoalMl: settings.waterGoalMl - GOAL_STEP_ML })}
           >
             <Minus size={18} aria-hidden="true" />
           </IconButton>
           <output className="h-display num w-20 text-center text-[24px]" aria-live="polite">
-            {settings.waterGoalGlasses} <span className="font-sans text-[12px] font-bold normal-case text-muted">glasses</span>
+            {formatWater(settings.waterGoalMl)}
           </output>
           <IconButton
-            label="One glass more"
-            disabled={settings.waterGoalGlasses >= 20}
-            onClick={() => void updateSettings({ waterGoalGlasses: settings.waterGoalGlasses + 1 })}
+            label="250 ml more"
+            disabled={settings.waterGoalMl >= MAX_GOAL_ML}
+            onClick={() => void updateSettings({ waterGoalMl: settings.waterGoalMl + GOAL_STEP_ML })}
           >
             <Plus size={18} aria-hidden="true" />
           </IconButton>

@@ -15,7 +15,7 @@ export const DEFAULT_SETTINGS: Settings = {
   restAccessorySec: 90,
   weightUnit: 'kg',
   lengthUnit: 'cm',
-  waterGoalGlasses: 8,
+  waterGoalMl: 2000,
   geminiApiKey: null,
   aiConsentAt: null,
   adultConfirmedAt: null,

@@ -1,5 +1,6 @@
 import type { Settings, Split, SplitDay } from '../db/types'
 import { planForDate } from './calc/schedule'
+import { formatWater, waterVsGoal } from './water'
 
 export type ReminderKind = 'workout' | 'weighIn' | 'water'
 
@@ -15,6 +16,7 @@ export interface ReminderContext {
   trainingDay: string | null
   trainedToday: boolean
   weighedToday: boolean
+  /** In ml. */
   water: number
   waterGoal: number
 }
@@ -53,7 +55,7 @@ export function dueReminders(
     out.push({ kind: 'weighIn', title: 'Weigh-in', body: 'Log your weight — mornings before breakfast give the steadiest trend.', url: '/progress/body' })
   }
   if (ready('water') && ctx.water < ctx.waterGoal) {
-    out.push({ kind: 'water', title: 'Drink some water', body: `${ctx.water} of ${ctx.waterGoal} glasses so far today.`, url: '/' })
+    out.push({ kind: 'water', title: 'Drink some water', body: `${waterVsGoal(ctx.water, ctx.waterGoal).join(' of ')} so far today.`, url: '/' })
   }
   return out
 }
@@ -131,7 +133,7 @@ export function planReminders(
         out.push({ id, kind, at, title: 'Weigh-in', body: 'Log your weight — mornings before breakfast give the steadiest trend.', url: '/progress/body' })
       } else {
         if (today && ctx.water >= ctx.waterGoal) continue
-        out.push({ id, kind, at, title: 'Drink some water', body: `Aim for ${ctx.waterGoal} glasses today. Tap to log one.`, url: '/' })
+        out.push({ id, kind, at, title: 'Drink some water', body: `Aim for ${formatWater(ctx.waterGoal)} today. Tap to log a drink.`, url: '/' })
       }
     }
   }

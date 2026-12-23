@@ -8,7 +8,7 @@ const on = {
   weighIn: { enabled: true, time: '07:30' },
   water: { enabled: true, time: '11:00' },
 }
-const ctx: ReminderContext = { trainingDay: 'Push', trainedToday: false, weighedToday: false, water: 2, waterGoal: 8 }
+const ctx: ReminderContext = { trainingDay: 'Push', trainedToday: false, weighedToday: false, water: 500, waterGoal: 2000 }
 const at = (h: number, m = 0) => new Date(2026, 8, 27, h, m)
 const kinds = (list: { kind: string }[]) => list.map((r) => r.kind)
 
@@ -23,7 +23,7 @@ describe('dueReminders', () => {
   it('skips reminders that are off, already handled, or no longer needed', () => {
     expect(dueReminders(at(19), DEFAULT_SETTINGS.reminders, ctx)).toEqual([]) // all off by default
     expect(kinds(dueReminders(at(19), on, ctx, new Set(['weighIn'])))).toEqual(['workout', 'water'])
-    expect(kinds(dueReminders(at(19), on, { ...ctx, trainedToday: true, weighedToday: true, water: 8 }))).toEqual([])
+    expect(kinds(dueReminders(at(19), on, { ...ctx, trainedToday: true, weighedToday: true, water: 2000 }))).toEqual([])
     expect(kinds(dueReminders(at(19), on, { ...ctx, trainingDay: null }))).toEqual(['weighIn', 'water']) // rest day
   })
 
@@ -70,7 +70,7 @@ describe('planReminders', () => {
   it('skips today once a reminder is past, handled or no longer needed', () => {
     const today = (p: ReturnType<typeof planReminders>) => p.filter((x) => x.at.getDate() === 27).map((x) => x.kind)
     expect(today(planReminders(at(12), on, full, new Set(), 2))).toEqual([]) // 07:30 and 11:00 have passed
-    expect(today(planReminders(at(6), on, { ...full, weighedToday: true, water: 8 }, new Set(), 2))).toEqual([])
+    expect(today(planReminders(at(6), on, { ...full, weighedToday: true, water: 2000 }, new Set(), 2))).toEqual([])
     expect(today(planReminders(at(6), on, full, new Set(['water']), 2))).toEqual(['weighIn'])
   })
 

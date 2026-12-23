@@ -6,6 +6,7 @@ import { planRotation } from './calc/rotation'
 import { planForDate } from './calc/schedule'
 import { toISODate } from './date'
 import { dueReminders, nextReminderCheck, planReminders, showReminderNotification, type DueReminder, type ReminderContext, type ReminderKind } from './reminders'
+import { totalMl } from './water'
 
 /*
  * Runs while the app is open (or recently backgrounded): at the next reminder time (one timer, no
@@ -78,8 +79,8 @@ async function readContext(): Promise<{ ctx: ReminderContext; reminders: Setting
       trainingDay,
       trainedToday: workoutsToday > 0,
       weighedToday: Boolean(weight),
-      water: water?.glasses ?? 0,
-      waterGoal: settings.waterGoalGlasses,
+      water: totalMl(water),
+      waterGoal: settings.waterGoalMl,
     },
   }
 }

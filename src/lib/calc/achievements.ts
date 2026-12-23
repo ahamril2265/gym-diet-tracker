@@ -24,7 +24,7 @@ export interface AchievementInput {
   rotation?: string[]
   /** Protein eaten per day with food logged. */
   foodDays: { date: ISODate; protein: number }[]
-  water: { date: ISODate; glasses: number }[]
+  water: { date: ISODate; ml: number }[]
   bodyWeights: BodyWeight[]
   measurementDates: ISODate[]
   photoDates: ISODate[]
@@ -163,7 +163,7 @@ const FAMILIES: Family[] = [
     group: 'nutrition',
     unit: 'days',
     tiers: [7, 30].map((goal) => ({ goal, title: 'Hydrated', description: `Reach your water goal on ${goal} days` })),
-    timeline: (i) => countDays(i.water.filter((w) => i.waterGoal > 0 && w.glasses >= i.waterGoal).map((w) => w.date)),
+    timeline: (i) => countDays(i.water.filter((w) => i.waterGoal > 0 && w.ml >= i.waterGoal).map((w) => w.date)),
   },
   {
     family: 'weigh-ins',

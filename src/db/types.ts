@@ -83,7 +83,7 @@ export interface Settings {
   restAccessorySec: number
   weightUnit: WeightUnit
   lengthUnit: LengthUnit
-  waterGoalGlasses: number
+  waterGoalMl: number
   geminiApiKey: string | null
   /** When the user agreed to meal/label photos being sent to Google Gemini; `null` = not (or withdrawn). */
   aiConsentAt: number | null
@@ -313,7 +313,15 @@ export interface ProgressPhoto {
   createdAt: number
 }
 
+export interface WaterEntry {
+  id: string
+  ml: number
+  /** When it was logged; `null` for days first counted in glasses. */
+  at: number | null
+}
+
+/** One day's drinks. */
 export interface WaterLog {
   date: ISODate
-  glasses: number
+  entries: WaterEntry[]
 }

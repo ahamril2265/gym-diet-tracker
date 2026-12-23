@@ -79,17 +79,6 @@ export async function recentFoods(limit = 12): Promise<Food[]> {
   return foods.filter((f): f is Food => f !== undefined)
 }
 
-export const MAX_GLASSES = 30
-
-export async function addWater(date: ISODate, delta: number): Promise<number> {
-  return db.transaction('rw', db.water, async () => {
-    const current = (await db.water.get(date))?.glasses ?? 0
-    const glasses = Math.min(MAX_GLASSES, Math.max(0, current + delta))
-    await db.water.put({ date, glasses })
-    return glasses
-  })
-}
-
 /**
  * Local product for a barcode: a label you saved yourself wins over a cached Open Food Facts copy,
  * so a corrected product is what every later scan uses.

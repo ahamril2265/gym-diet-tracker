@@ -4,6 +4,7 @@ import { db } from '../db/db'
 import type { BodyWeight, FoodLog, ISODate, Meal } from '../db/types'
 import { MEALS } from '../lib/calc/nutrition'
 import { toISODate } from '../lib/date'
+import { totalMl } from '../lib/water'
 
 /** Entries for one day, oldest first. */
 export function useDayLogs(date: ISODate): FoodLog[] | undefined {
@@ -21,8 +22,9 @@ export function useKcalByDate(dates: ISODate[]): Record<ISODate, number> | undef
   }, [key])
 }
 
+/** Water on a day, in ml. */
 export function useWater(date: ISODate): number | undefined {
-  return useLiveQuery(async () => (await db.water.get(date))?.glasses ?? 0, [date])
+  return useLiveQuery(async () => totalMl(await db.water.get(date)), [date])
 }
 
 export function useLatestWeight(): BodyWeight | null | undefined {

@@ -19,7 +19,7 @@ function input(over: Partial<AchievementInput> = {}): AchievementInput {
     photoDates: [],
     profileWeightKg: 80,
     proteinTarget: 150,
-    waterGoal: 8,
+    waterGoal: 2000,
     ...over,
   }
 }
@@ -191,7 +191,7 @@ describe('computeAchievements', () => {
     const b = computeAchievements(
       input({
         foodDays: days.map((date, i) => ({ date, protein: i % 2 ? 149.6 : 120 })),
-        water: days.map((date, i) => ({ date, glasses: i < 7 ? 8 : 3 })),
+        water: days.map((date, i) => ({ date, ml: i < 7 ? 2000 : 1999 })),
       }),
     )
     expect(get(b, 'food-days-7').unlockedOn).toBe(addDays(MON, 6))

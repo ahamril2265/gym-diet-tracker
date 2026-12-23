@@ -1,13 +1,13 @@
-import { Camera, Droplet, Minus, Scale } from 'lucide-react'
+import { Camera, Droplet, Scale } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { addWater } from '../../db/food'
 import type { WeightUnit } from '../../db/types'
 import { useLatestWeight, useWater } from '../../hooks/useFoodData'
-import { haptic } from '../../lib/feedback'
 import { toISODate } from '../../lib/date'
 import { round, weightFromKg } from '../../lib/units'
+import { waterVsGoal } from '../../lib/water'
 import { WeightSheet } from '../body/WeightSheet'
+import { WaterSheet } from './WaterSheet'
 
 const tile = 'flex h-[112px] w-full flex-col justify-between rounded-card border border-border bg-surface p-3 text-left active:bg-surface-2'
 
@@ -16,6 +16,8 @@ export function QuickTiles({ unit, waterGoal }: { unit: WeightUnit; waterGoal: n
   const water = useWater(today) ?? 0
   const weight = useLatestWeight()
   const [weighing, setWeighing] = useState(false)
+  const [drinking, setDrinking] = useState(false)
+  const [now, goal] = waterVsGoal(water, waterGoal)
   const loggedToday = weight?.date === today
 
   return (
@@ -39,37 +41,18 @@ export function QuickTiles({ unit, waterGoal }: { unit: WeightUnit; waterGoal: n
         </span>
       </button>
 
-      <div className="relative">
-        <button
-          type="button"
-          className={tile}
-          onClick={() => {
-            haptic()
-            void addWater(today, 1)
-          }}
-          aria-label={`Water: ${water} of ${waterGoal} glasses. Add a glass`}
-        >
-          <Droplet size={22} className="text-water" fill={water >= waterGoal ? 'currentColor' : 'none'} aria-hidden="true" />
-          <span>
-            <span className="h-display num block text-[22px] leading-none">
-              {water}
-              <span className="font-sans text-[13px] font-bold text-muted">/{waterGoal}</span>
-            </span>
-            <span className="text-[12px] font-bold text-muted">Water +1</span>
+      <button type="button" className={tile} onClick={() => setDrinking(true)} aria-label={`Water: ${now} of ${goal}. Log a drink`}>
+        <Droplet size={22} className="text-water" fill={water >= waterGoal ? 'currentColor' : 'none'} aria-hidden="true" />
+        <span>
+          <span className="h-display num block whitespace-nowrap text-[22px] leading-none">
+            {now}
+            <span className="font-sans text-[12px] font-bold normal-case text-muted">/{goal}</span>
           </span>
-        </button>
-        {water > 0 && (
-          <button
-            type="button"
-            aria-label="Remove a glass of water"
-            onClick={() => void addWater(today, -1)}
-            className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-card text-muted active:text-fg"
-          >
-            <Minus size={16} aria-hidden="true" />
-          </button>
-        )}
-      </div>
+          <span className="text-[12px] font-bold text-muted">Add water</span>
+        </span>
+      </button>
 
+      <WaterSheet open={drinking} onClose={() => setDrinking(false)} date={today} goal={waterGoal} />
       <WeightSheet open={weighing} onClose={() => setWeighing(false)} unit={unit} latestKg={weight?.kg ?? null} />
     </div>
   )

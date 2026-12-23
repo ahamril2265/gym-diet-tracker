@@ -2,7 +2,8 @@ import { loadRuleOf, totalKg } from '../lib/calc/load'
 import { toCsv } from '../lib/csv'
 import type { AppDB } from './db'
 import { DEFAULT_SETTINGS } from './defaults'
-import type { ProgressPhoto, Settings } from './types'
+import { upgradeWaterGoal, upgradeWaterLog } from '../lib/water'
+import type { ProgressPhoto, Settings, WaterLog } from './types'
 
 /*
  * Full JSON backup / restore and CSV exports. A backup holds every table; photos are embedded as
@@ -10,7 +11,8 @@ import type { ProgressPhoto, Settings } from './types'
  */
 
 export const BACKUP_APP = 'gym-diet-tracker'
-export const BACKUP_VERSION = 1
+/** 2: water in ml instead of glasses. Older backups are converted; older apps refuse newer ones. */
+export const BACKUP_VERSION = 2
 
 export const TABLES = [
   'profile',
@@ -122,7 +124,9 @@ export async function restoreBackup(db: AppDB, backup: Backup, mode: 'replace' |
       if (name === 'photos') {
         await db.photos.bulkPut((rows as (PhotoRow & { thumb?: unknown })[]).map(({ thumb: _thumb, ...p }) => ({ ...p, blob: dataUrlToBlob(p.blob.dataUrl) })))
       } else if (name === 'settings') {
-        await db.settings.bulkPut((rows as Settings[]).map((s) => ({ ...DEFAULT_SETTINGS, ...s, ...keep })))
+        await db.settings.bulkPut((rows as Settings[]).map((s) => ({ ...DEFAULT_SETTINGS, ...upgradeWaterGoal(s), ...keep })))
+      } else if (name === 'water') {
+        await db.water.bulkPut((rows as WaterLog[]).map(upgradeWaterLog))
       } else {
         await db.table(name).bulkPut(rows)
       }

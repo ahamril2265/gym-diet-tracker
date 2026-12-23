@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db'
-import { addLog, addWater, cacheOffFood, copyMeal, customFoodByBarcode, deleteLog, foodByBarcode, recentFoods, restoreLog, saveFood } from './food'
+import { addLog, cacheOffFood, copyMeal, customFoodByBarcode, deleteLog, foodByBarcode, recentFoods, restoreLog, saveFood } from './food'
 import { initDb } from './init'
 import type { NewLog } from './food'
 
@@ -68,15 +68,6 @@ describe('foods', () => {
     expect(edited.source).toBe('local')
     expect(edited.approximate).toBe(false)
     expect((await db.foodLogs.toArray())[0]!.macros.kcal).toBe(106)
-  })
-})
-
-describe('water', () => {
-  it('adds and removes glasses within 0..30', async () => {
-    expect(await addWater('2026-09-26', 1)).toBe(1)
-    expect(await addWater('2026-09-26', 1)).toBe(2)
-    expect(await addWater('2026-09-26', -5)).toBe(0)
-    expect(await addWater('2026-09-26', 100)).toBe(30)
   })
 })
 

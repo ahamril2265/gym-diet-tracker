@@ -129,7 +129,7 @@ export default function TodayScreen() {
         <SessionCard active={split} rotation={rotation} exercises={exercises} settings={settings} now={now} trainedToday={trainedToday} />
       )}
 
-      <QuickTiles unit={settings.weightUnit} waterGoal={settings.waterGoalGlasses} />
+      <QuickTiles unit={settings.weightUnit} waterGoal={settings.waterGoalMl} />
 
       {last && <LastSessionCard last={last} unit={settings.weightUnit} />}
     </div>

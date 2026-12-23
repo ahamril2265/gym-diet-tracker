@@ -2,6 +2,7 @@ import { resolveTargets } from '../hooks/useAppData'
 import { computeAchievements, type AchievementInput, type Badge } from '../lib/calc/achievements'
 import { withTotals } from '../lib/calc/load'
 import { toISODate } from '../lib/date'
+import { totalMl } from '../lib/water'
 import type { ISODate } from './types'
 import { db, type AppDB } from './db'
 
@@ -30,13 +31,13 @@ export async function loadAchievementInput(database: AppDB = db, today: ISODate 
       schedule: split?.schedule ?? null,
       ...(rotation ? { rotation } : {}),
       foodDays: [...protein].map(([date, p]) => ({ date, protein: p })),
-      water: await database.water.toArray(),
+      water: (await database.water.toArray()).map((w) => ({ date: w.date, ml: totalMl(w) })),
       bodyWeights: await database.bodyWeights.toArray(),
       measurementDates: (await database.measurements.orderBy('date').keys()) as ISODate[],
       photoDates: (await database.photos.orderBy('date').keys()) as ISODate[],
       profileWeightKg: profile.weightKg,
       proteinTarget: resolveTargets(profile, settings).targets.protein,
-      waterGoal: settings.waterGoalGlasses,
+      waterGoal: settings.waterGoalMl,
     }
   })
 }
