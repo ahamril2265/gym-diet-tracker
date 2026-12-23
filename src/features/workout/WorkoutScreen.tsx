@@ -5,9 +5,9 @@ import { Button, ButtonLink, IconButton } from '../../components/Button'
 import { cx } from '../../components/cx'
 import { ScreenSkeleton } from '../../components/Skeleton'
 import { Toast } from '../../components/Toast'
-import { alternativesFor } from '../../db/seed/alternatives'
+import { alternativesFor, variantsOf } from '../../db/seed/alternatives'
 import type { Settings, WorkoutSet } from '../../db/types'
-import { addExercise, DEFAULT_TARGET, deleteWorkout, finishWorkout, removeExercise, replaceExercise } from '../../db/workouts'
+import { addExercise, DEFAULT_TARGET, deleteWorkout, finishWorkout, removeExercise, replaceExercise, switchVariant } from '../../db/workouts'
 import { useExerciseMap, useSettings } from '../../hooks/useAppData'
 import { useWakeLock } from '../../lib/feedback'
 import { formatTarget } from '../../lib/format'
@@ -131,6 +131,11 @@ function LiveWorkout({ data, settings, onFinished }: { data: WorkoutData; settin
             previousNote={data.previousNotes[current] ?? null}
             onNoteAutoSaved={noteAutoSaved}
             onNext={nextAfterCurrent ? () => jumpTo(nextAfterCurrent) : undefined}
+            variants={library ? variantsOf(current, library) : []}
+            inSession={order}
+            onVariant={async (exId) => {
+              if (await switchVariant(workout.id, current, exId)) setChosen(exId)
+            }}
             onReplace={() => setPicker({ mode: 'replace', exerciseId: current })}
             onRemove={() => void removeExercise(workout.id, current)}
           />

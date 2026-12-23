@@ -1,9 +1,10 @@
 import Dexie from 'dexie'
 import { bestsOf, planSets, type Bests } from '../lib/calc/strength'
+import { loadRuleOf, sameRule, totalKg, typedKg, withTotals } from '../lib/calc/load'
 import { toISODate } from '../lib/date'
 import { uid } from '../lib/id'
 import { db } from './db'
-import type { ISODate, Workout, WorkoutSet } from './types'
+import type { ISODate, LoadRule, Workout, WorkoutSet } from './types'
 
 export const DEFAULT_TARGET = { sets: 3, repMin: 8, repMax: 12 } as const
 
@@ -41,7 +42,7 @@ function isBefore(s: WorkoutSet, workout: Pick<Workout, 'id' | 'date' | 'started
 
 /**
  * Sets from the most recent earlier session that included this exercise ("PREVIOUS").
- * With no `workout`, looks at every past session.
+ * With no `workout`, looks at every past session. Weights typed under an older rule are converted to the current one.
  */
 export async function previousSetsFor(
   exerciseId: string,
@@ -58,13 +59,19 @@ export async function previousSetsFor(
       latestId = s.workoutId
     }
   }
-  return latestId ? sets.filter((s) => s.workoutId === latestId).sort((a, b) => a.order - b.order) : []
+  if (!latestId) return []
+  const rule = loadRuleOf(await db.exercises.get(exerciseId))
+  return sets
+    .filter((s) => s.workoutId === latestId)
+    .sort((a, b) => a.order - b.order)
+    .map(({ load, ...s }) => (load && s.kg !== null ? { ...s, kg: typedKg(totalKg(s.kg, load), rule) } : s))
 }
 
-/** Personal bests from everything logged before `workout`. */
+/** Personal bests (total weight lifted) from everything logged before `workout`. */
 export async function historyBestsFor(exerciseId: string, workout: Pick<Workout, 'id' | 'date' | 'startedAt'>): Promise<Bests> {
   const sets = (await doneSetsFor(exerciseId)).filter((s) => isBefore(s, workout))
-  return bestsOf(sets)
+  const ex = await db.exercises.get(exerciseId)
+  return bestsOf(withTotals(sets, new Map(ex ? [[ex.id, ex]] : [])))
 }
 
 /** PREVIOUS sets and personal bests for one exercise, relative to `workout`, in one read. */
@@ -100,7 +107,7 @@ async function plannedSetRows(
  * If a workout is already in progress, returns that one instead of starting a second.
  */
 export async function startWorkout(splitDayId: string | null, now = new Date()): Promise<string> {
-  return db.transaction('rw', [db.workouts, db.sets, db.splitDays], async () => {
+  return db.transaction('rw', [db.workouts, db.sets, db.splitDays, db.exercises], async () => {
     const active = await getActiveWorkout()
     if (active) return active.id
 
@@ -129,7 +136,7 @@ export async function startWorkout(splitDayId: string | null, now = new Date()):
 }
 
 export async function addExercise(workoutId: string, exerciseId: string): Promise<void> {
-  await db.transaction('rw', db.workouts, db.sets, async () => {
+  await db.transaction('rw', db.workouts, db.sets, db.exercises, async () => {
     const w = await db.workouts.get(workoutId)
     if (!w || w.exerciseOrder.includes(exerciseId)) return
     const rows = await plannedSetRows(w, exerciseId, DEFAULT_TARGET.sets)
@@ -146,7 +153,7 @@ export async function addExercise(workoutId: string, exerciseId: string): Promis
  * the new exercise's prefilled sets. Refused (`false`) when the new exercise is already in the session.
  */
 export async function replaceExercise(workoutId: string, oldId: string, newId: string): Promise<boolean> {
-  return db.transaction('rw', db.workouts, db.sets, async () => {
+  return db.transaction('rw', db.workouts, db.sets, db.exercises, async () => {
     const w = await db.workouts.get(workoutId)
     if (!w || !w.exerciseOrder.includes(oldId) || oldId === newId) return false
     if (w.exerciseOrder.includes(newId)) return false
@@ -159,6 +166,55 @@ export async function replaceExercise(workoutId: string, oldId: string, newId: s
       exerciseNotes: omit(w.exerciseNotes, oldId),
     })
     return true
+  })
+}
+
+/**
+ * Switches to another version of the same lift (e.g. dumbbell instead of machine) when that's what you're really
+ * doing: ticked sets move to it as typed, the rest are prefilled from its own history. Same spot, planned sets and
+ * reps; today's note moves along. Refused (`false`) when that version is already in the session.
+ */
+export async function switchVariant(workoutId: string, oldId: string, newId: string): Promise<boolean> {
+  return db.transaction('rw', db.workouts, db.sets, db.exercises, async () => {
+    const note = (await db.workouts.get(workoutId))?.exerciseNotes[oldId]
+    const done = (await db.sets.where('workoutId').equals(workoutId).toArray()).filter((s) => s.exerciseId === oldId && s.done)
+    if (!(await replaceExercise(workoutId, oldId, newId))) return false
+    if (note) await setExerciseNote(workoutId, newId, note)
+    if (!done.length) return true
+    const fresh = (await db.sets.where('workoutId').equals(workoutId).toArray()).filter((s) => s.exerciseId === newId).sort((a, b) => a.order - b.order)
+    const moved = done.sort((a, b) => a.order - b.order)
+    // Moved warm-ups and working sets take the place of as many fresh ones.
+    const drop = new Set<string>()
+    for (const isWarmup of [true, false]) {
+      const n = moved.filter((s) => s.isWarmup === isWarmup).length
+      for (const s of fresh.filter((x) => x.isWarmup === isWarmup).slice(0, n)) drop.add(s.id)
+    }
+    const all = [...moved.map((s) => ({ ...s, exerciseId: newId })), ...fresh.filter((s) => !drop.has(s.id))]
+    await db.sets.bulkDelete([...drop])
+    await db.sets.bulkPut([...all.filter((s) => s.isWarmup), ...all.filter((s) => !s.isWarmup)].map((s, order) => ({ ...s, order })))
+    return true
+  })
+}
+
+/**
+ * Sets how an exercise's typed weight is counted. With `recountPast` every logged set is counted the new way (you
+ * always typed it like this); otherwise earlier workouts keep the way they were counted, `workoutId` and later ones
+ * use the new rule, and numbers prefilled from last time are converted so they still mean the same weight.
+ */
+export async function setLoadRule(exerciseId: string, rule: LoadRule, recountPast: boolean, workoutId: string): Promise<void> {
+  await db.transaction('rw', db.exercises, db.sets, db.workouts, async () => {
+    const ex = await db.exercises.get(exerciseId)
+    if (!ex) return
+    const before = loadRuleOf(ex)
+    const workout = await db.workouts.get(workoutId)
+    if (!workout || (sameRule(before, rule) && !recountPast)) return
+    const prefilled = new Set((await previousSetsFor(exerciseId, workout)).map((s) => s.kg))
+    await db.sets.where('exerciseId').equals(exerciseId).modify((s) => {
+      if (recountPast) delete s.load
+      else if (s.workoutId !== workoutId) s.load ??= before
+      else if (!s.done && s.kg !== null && prefilled.has(s.kg)) s.kg = typedKg(totalKg(s.kg, before), rule)
+    })
+    await db.exercises.update(exerciseId, { load: rule })
   })
 }
 

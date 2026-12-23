@@ -10,6 +10,7 @@ import { db } from '../../db/db'
 import { MUSCLE_LABEL } from '../../db/seed/exercises'
 import type { Exercise, Settings, SplitDay, Workout } from '../../db/types'
 import { useActiveSplit, useActiveWorkout, useExerciseMap, useSettings } from '../../hooks/useAppData'
+import { withTotals } from '../../lib/calc/load'
 import { volume } from '../../lib/calc/strength'
 import { estimateSessionMinutes } from '../../lib/calc/workoutTime'
 import { fromISODate, WEEK_ORDER, WEEKDAY_SHORT } from '../../lib/date'
@@ -32,7 +33,8 @@ function useHistory(limit = 20): HistoryRow[] | undefined {
       .filter((w) => w.endedAt !== null)
       .limit(limit)
       .toArray()
-    const sets = await db.sets.where('workoutId').anyOf(workouts.map((w) => w.id)).toArray()
+    const exercises = new Map((await db.exercises.toArray()).map((e) => [e.id, e]))
+    const sets = withTotals(await db.sets.where('workoutId').anyOf(workouts.map((w) => w.id)).toArray(), exercises)
     return workouts.map((workout) => {
       const own = sets.filter((s) => s.workoutId === workout.id)
       return { workout, volumeKg: volume(own), sets: own.filter((s) => s.done && !s.isWarmup).length }

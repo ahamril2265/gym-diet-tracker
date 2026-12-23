@@ -40,6 +40,28 @@ export const ALTERNATIVE_GROUPS: { name: string; ids: string[] }[] = [
   { name: 'Shoulder mobility', ids: ['dead-hang', 'band-pull-apart'] },
 ]
 
+/*
+ * The same lift on other equipment, one exercise per kind, for the quick buttons on the workout card ("I used
+ * dumbbells instead"). Each keeps its own history, so records never mix equipment.
+ */
+export const VARIANT_GROUPS: string[][] = [
+  ['bench-press', 'db-bench-press', 'machine-chest-press'],
+  ['incline-bench-press', 'incline-db-press', 'smith-incline-press'],
+  ['cable-fly', 'pec-deck'],
+  ['barbell-row', 'db-row', 'chest-supported-row', 'seated-cable-row'],
+  ['romanian-deadlift', 'db-romanian-deadlift'],
+  ['overhead-press', 'db-shoulder-press', 'machine-shoulder-press'],
+  ['lateral-raise', 'cable-lateral-raise'],
+  ['barbell-curl', 'db-curl', 'cable-curl'],
+  ['back-squat', 'goblet-squat', 'smith-squat'],
+]
+
+/** Every equipment version of an exercise, itself included; empty when there's only one. */
+export function variantsOf(exerciseId: string, allExercises: Map<string, Exercise>): Exercise[] {
+  const list = (VARIANT_GROUPS.find((g) => g.includes(exerciseId)) ?? []).flatMap((id) => allExercises.get(id) ?? [])
+  return list.length > 1 ? list : []
+}
+
 /** Built-in alternative ids per exercise, from the groups. Unknown ids are skipped so a typo never breaks anything. */
 const BUILT_IN: ReadonlyMap<string, ReadonlySet<string>> = (() => {
   const known = new Set(SEED_EXERCISES.map((e) => e.id))

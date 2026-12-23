@@ -5,6 +5,7 @@ import { Button, IconButton } from '../../components/Button'
 import { HeroCard } from '../../components/HeroCard'
 import type { WeightUnit } from '../../db/types'
 import { deleteWorkout } from '../../db/workouts'
+import { loadModeLabel, loadRuleOf, withTotals } from '../../lib/calc/load'
 import { summarizeSession } from '../../lib/calc/session'
 import { fromISODate } from '../../lib/date'
 import { formatDuration, formatSet, formatShortDate, formatVolume, formatWeightValue } from '../../lib/format'
@@ -15,7 +16,7 @@ import type { WorkoutData } from './useWorkoutData'
 export function WorkoutSummary({ data, unit, justFinished }: { data: WorkoutData; unit: WeightUnit; justFinished: boolean }) {
   const navigate = useNavigate()
   const { workout, sets, exercises, bests } = data
-  const summary = useMemo(() => summarizeSession(workout, sets, bests), [workout, sets, bests])
+  const summary = useMemo(() => summarizeSession(workout, withTotals(sets, exercises), bests), [workout, sets, exercises, bests])
 
   return (
     <div className="flex min-h-dvh flex-col gap-4 px-4 pb-10 pt-[calc(var(--safe-area-inset-top,env(safe-area-inset-top))+12px)]">
@@ -45,6 +46,7 @@ export function WorkoutSummary({ data, unit, justFinished }: { data: WorkoutData
           <h2 id="prs-h" className="h-display flex items-center gap-2 text-[24px]">
             <Trophy size={20} className="text-flame" aria-hidden="true" /> Personal records
           </h2>
+          <p className="text-[13px] text-muted">Total weight lifted, bar and both dumbbells included.</p>
           <ul className="mt-2 divide-y divide-divider">
             {summary.prs.map((pr) => (
               <li key={pr.setId} className="flex items-center justify-between gap-3 py-2.5">
@@ -72,9 +74,12 @@ export function WorkoutSummary({ data, unit, justFinished }: { data: WorkoutData
           <ul className="mt-2 divide-y divide-divider">
             {workout.exerciseOrder.map((exId) => {
               const own = sets.filter((s) => s.exerciseId === exId && s.done).sort((a, b) => a.order - b.order)
+              const ex = exercises.get(exId)
+              const mode = (own[0]?.load ?? loadRuleOf(ex)).mode
               return (
                 <li key={exId} className="py-2.5">
-                  <p className="text-[15px] font-bold">{exercises.get(exId)?.name ?? 'Exercise'}</p>
+                  <p className="text-[15px] font-bold">{ex?.name ?? 'Exercise'}</p>
+                  {ex && mode !== 'total' && <p className="text-[12px] font-semibold text-faint">{loadModeLabel(mode, ex)}</p>}
                   <p className="num text-[13px] font-semibold text-muted">
                     {own.map((s) => (s.isWarmup ? `W ${formatSet(s.kg, s.reps, unit)}` : formatSet(s.kg, s.reps, unit))).join(' · ')}
                   </p>

@@ -1,5 +1,6 @@
 import { resolveTargets } from '../hooks/useAppData'
 import { computeAchievements, type AchievementInput, type Badge } from '../lib/calc/achievements'
+import { withTotals } from '../lib/calc/load'
 import { toISODate } from '../lib/date'
 import type { ISODate } from './types'
 import { db, type AppDB } from './db'
@@ -12,7 +13,9 @@ export async function loadAchievementInput(database: AppDB = db, today: ISODate 
 
     const workouts = (await database.workouts.toArray()).filter((w) => w.endedAt !== null)
     const finished = new Set(workouts.map((w) => w.id))
-    const sets = (await database.sets.toArray()).filter((s) => finished.has(s.workoutId))
+    const exercises = new Map((await database.exercises.toArray()).map((e) => [e.id, e]))
+    // Badges count the total lifted, not the number typed.
+    const sets = withTotals((await database.sets.toArray()).filter((s) => finished.has(s.workoutId)), exercises)
     const split = settings.activeSplitId ? await database.splits.get(settings.activeSplitId) : undefined
     const rotation =
       split?.mode === 'rotation' ? (await database.splitDays.where('splitId').equals(split.id).sortBy('order')).map((d) => d.id) : undefined

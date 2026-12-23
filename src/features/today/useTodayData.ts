@@ -1,7 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db'
-import type { Workout } from '../../db/types'
+import type { Workout, WorkoutSet } from '../../db/types'
 import { historyBestsFor } from '../../db/workouts'
+import { withTotals } from '../../lib/calc/load'
 import { percentChange } from '../../lib/calc/nutrition'
 import { summarizeSession, type SessionSummary } from '../../lib/calc/session'
 import { ROTATION_MAX_REST } from '../../lib/calc/rotation'
@@ -41,7 +42,9 @@ export function useLastSession(): LastSession | null | undefined {
       .toArray()
     const last = finished[0]
     if (!last) return null
-    const sets = await db.sets.where('workoutId').equals(last.id).toArray()
+    const exercises = new Map((await db.exercises.toArray()).map((e) => [e.id, e]))
+    const setsOf = async (id: string): Promise<WorkoutSet[]> => withTotals(await db.sets.where('workoutId').equals(id).toArray(), exercises)
+    const sets = await setsOf(last.id)
     const bests: Record<string, Bests> = {}
     await Promise.all(last.exerciseOrder.map(async (id) => (bests[id] = await historyBestsFor(id, last))))
     const summary = summarizeSession(last, sets, bests)
@@ -50,7 +53,7 @@ export function useLastSession(): LastSession | null | undefined {
       .find((w) => (last.splitDayId ? w.splitDayId === last.splitDayId : w.name === last.name))
     let volumeChange: number | null = null
     if (previous) {
-      const prevSets = await db.sets.where('workoutId').equals(previous.id).toArray()
+      const prevSets = await setsOf(previous.id)
       volumeChange = percentChange(volume(prevSets), summary.volumeKg)
     }
     return { workout: last, summary, volumeChange }

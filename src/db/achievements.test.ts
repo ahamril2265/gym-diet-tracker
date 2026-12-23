@@ -45,7 +45,7 @@ describe('loadAchievementInput', () => {
       { ...base, id: 'done', date: '2026-11-10', startedAt: 1, endedAt: 2 },
       { ...base, id: 'open', date: '2026-11-13', startedAt: 3, endedAt: null },
     ])
-    await db.sets.bulkAdd([set('a', 'done', '2026-11-10', 80), set('b', 'open', '2026-11-13', 200)])
+    await db.sets.bulkAdd([set('a', 'done', '2026-11-10', 30), set('b', 'open', '2026-11-13', 200)])
     const log = { meal: 'lunch' as const, foodId: null, name: 'x', portionLabel: '1', grams: 100, createdAt: 0 }
     await db.foodLogs.bulkAdd([
       { ...log, id: 'f1', date: '2026-11-11', macros: { kcal: 400, protein: 90, carbs: 0, fat: 0 } },
@@ -62,7 +62,7 @@ describe('loadAchievementInput', () => {
     const badges = await loadAchievements(db, '2026-11-13')
     const byId = new Map(badges.map((b) => [b.id, b]))
     expect(byId.get('first-workout')?.unlockedOn).toBe('2026-11-10')
-    // The unfinished 200 kg set doesn't count: 80 kg at 80 kg body weight is exactly 1×.
+    // The unfinished set doesn't count: 30 kg a side plus the 20 kg bar at 80 kg body weight is exactly 1×.
     expect(byId.get('bench-bw')).toMatchObject({ unlockedOn: '2026-11-10', current: 1 })
     expect(byId.get('first-photo')?.unlockedOn).toBe('2026-11-12')
   })

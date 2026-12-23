@@ -1,3 +1,4 @@
+import { loadRuleOf, totalKg } from '../lib/calc/load'
 import { toCsv } from '../lib/csv'
 import type { AppDB } from './db'
 import { DEFAULT_SETTINGS } from './defaults'
@@ -137,12 +138,22 @@ export async function exportCsv(db: AppDB, kind: CsvKind): Promise<string> {
   if (kind === 'workouts') {
     const [workouts, sets, exercises] = await Promise.all([db.workouts.toArray(), db.sets.toArray(), db.exercises.toArray()])
     const w = new Map(workouts.map((x) => [x.id, x]))
-    const ex = new Map(exercises.map((x) => [x.id, x.name]))
+    const ex = new Map(exercises.map((x) => [x.id, x]))
     const rows = sets
       .filter((s) => s.done && w.get(s.workoutId)?.endedAt)
       .sort((a, b) => a.date.localeCompare(b.date) || (a.completedAt ?? 0) - (b.completedAt ?? 0))
-      .map((s) => [s.date, w.get(s.workoutId)?.name, ex.get(s.exerciseId) ?? s.exerciseId, s.order + 1, s.isWarmup ? 'yes' : 'no', s.kg, s.reps, s.rpe])
-    return toCsv(['date', 'workout', 'exercise', 'set', 'warmup', 'kg', 'reps', 'rpe'], rows)
+      .map((s) => [
+        s.date,
+        w.get(s.workoutId)?.name,
+        ex.get(s.exerciseId)?.name ?? s.exerciseId,
+        s.order + 1,
+        s.isWarmup ? 'yes' : 'no',
+        s.kg,
+        s.reps,
+        s.rpe,
+        s.kg === null ? null : totalKg(s.kg, s.load ?? loadRuleOf(ex.get(s.exerciseId))),
+      ])
+    return toCsv(['date', 'workout', 'exercise', 'set', 'warmup', 'kg', 'reps', 'rpe', 'total_kg'], rows)
   }
   if (kind === 'food') {
     const logs = (await db.foodLogs.toArray()).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt)

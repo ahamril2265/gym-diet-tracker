@@ -1,5 +1,5 @@
-import { ArrowLeftRight, ArrowRight, Check, CopyPlus, NotebookPen, Plus, Trash } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeftRight, ArrowRight, Check, ChevronRight, CopyPlus, NotebookPen, Plus, Trash } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { BottomSheet } from '../../components/BottomSheet'
 import { Button, IconButton } from '../../components/Button'
 import { cx } from '../../components/cx'
@@ -7,11 +7,13 @@ import { EQUIPMENT_LABEL, MUSCLE_LABEL } from '../../db/seed/exercises'
 import type { Exercise, WeightUnit, WorkoutSet } from '../../db/types'
 import { addSet, deleteSet, setExerciseNote, updateSet, type PreviousNote } from '../../db/workouts'
 import { fromISODate } from '../../lib/date'
+import { loadModeLabel, loadModesFor, loadRuleOf, totalKg, withTotals } from '../../lib/calc/load'
 import { detectPRs, matchPrevious, type Bests } from '../../lib/calc/strength'
 import { haptic, unlockAudio } from '../../lib/feedback'
 import { formatSet, formatShortDate, formatTarget, formatWeightValue } from '../../lib/format'
 import { restTimer } from '../../lib/restTimer'
 import { weightToKg } from '../../lib/units'
+import { LoadSheet } from './LoadSheet'
 import { SetValueInput } from './SetValueInput'
 
 /** Warm-ups rest at most this long. */
@@ -32,20 +34,31 @@ export interface ExerciseCardProps {
   /** Called when an unsaved note was saved automatically (leaving the exercise or closing notes). */
   onNoteAutoSaved?: () => void
   onNext?: () => void
+  /** The same lift on each kind of equipment, this one included (empty = no other version). */
+  variants: Exercise[]
+  /** Exercise ids already in the session. */
+  inSession: string[]
+  onVariant: (exerciseId: string) => void | Promise<void>
   onReplace: () => void
   onRemove: () => void
 }
 
 export function ExerciseCard(props: ExerciseCardProps) {
-  const { workoutId, exercise, sets, previous, bests, target, unit, restSec, note, previousNote, onNoteAutoSaved, onNext, onReplace, onRemove } = props
+  const { workoutId, exercise, sets, previous, bests, target, unit, restSec, note, previousNote, onNoteAutoSaved, onNext, variants, inSession, onVariant, onReplace, onRemove } = props
   const [optionsFor, setOptionsFor] = useState<WorkoutSet | null>(null)
   // Open when there's a note from today or from last time, so last time's note is seen.
   const [notesOpen, setNotesOpen] = useState(note !== '' || previousNote !== null)
+  const [loadOpen, setLoadOpen] = useState(false)
+  const flushNote = useRef<(() => Promise<void>) | null>(null)
   const [needsReps, setNeedsReps] = useState<string | null>(null)
   const repsRefs = useRef(new Map<string, HTMLInputElement>())
 
   const prevBySet = useMemo(() => matchPrevious(sets, previous), [sets, previous])
-  const prs = useMemo(() => detectPRs(bests, sets), [bests, sets])
+  const rule = loadRuleOf(exercise)
+  const prs = useMemo(() => detectPRs(bests, withTotals(sets, new Map([[exercise.id, exercise]]))), [bests, sets, exercise])
+  // The set being worked on, to show what its number adds up to.
+  const example = sets.find((s) => !s.done && s.kg !== null) ?? [...sets].reverse().find((s) => s.kg !== null)
+  const typedUnit = rule.mode === 'each' ? `${unit} each` : rule.mode === 'side' ? `${unit}/side` : unit
   const allDone = sets.length > 0 && sets.every((s) => s.done)
 
   let working = 0
@@ -102,6 +115,59 @@ export function ExerciseCard(props: ExerciseCardProps) {
         </IconButton>
       </div>
 
+      {variants.length > 1 && (
+        <div role="group" aria-label="Equipment used" className="mt-3 flex flex-wrap gap-2">
+          {variants.map((v) => {
+            const on = v.id === exercise.id
+            return (
+              <button
+                key={v.id}
+                type="button"
+                aria-pressed={on}
+                aria-label={`${EQUIPMENT_LABEL[v.equipment]}: ${v.name}`}
+                disabled={!on && inSession.includes(v.id)}
+                onClick={async () => {
+                  if (on) return
+                  await flushNote.current?.()
+                  await onVariant(v.id)
+                }}
+                className={cx(
+                  'h-11 rounded-full border px-3.5 text-[13px] font-bold disabled:opacity-40',
+                  on ? 'border-accent bg-accent text-on-accent' : 'border-border bg-surface-2 text-fg active:bg-border',
+                )}
+              >
+                {EQUIPMENT_LABEL[v.equipment]}
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      {loadModesFor(exercise).length > 1 && (
+        <button
+          type="button"
+          onClick={() => setLoadOpen(true)}
+          className="mt-3 flex min-h-[44px] w-full items-center gap-2 rounded-btn-sm border border-border px-3 py-1.5 text-left active:bg-surface-2"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block text-[13px] font-bold">
+              <span className="sr-only">Weight counted as: </span>
+              {loadModeLabel(rule.mode, exercise)}
+              {rule.barKg > 0 &&
+                (rule.mode === 'side' || rule.mode === 'plates') &&
+                ` + ${formatWeightValue(rule.barKg, unit)} ${unit} ${exercise.equipment === 'machine' ? 'machine' : 'bar'}`}
+            </span>
+            {rule.mode !== 'total' && example && (
+              <span className="num block text-[12px] font-semibold text-muted">
+                {formatWeightValue(example.kg!, unit)} typed = {formatWeightValue(totalKg(example.kg!, rule), unit)} {unit} total
+              </span>
+            )}
+          </span>
+          <ChevronRight size={16} className="shrink-0 text-faint" aria-hidden="true" />
+        </button>
+      )}
+      <LoadSheet open={loadOpen} onClose={() => setLoadOpen(false)} workoutId={workoutId} exercise={exercise} unit={unit} hasPast={previous.length > 0} />
+
       <table className="mt-3 w-full table-fixed border-separate border-spacing-y-1">
         <colgroup>
           <col className="w-10" />
@@ -116,7 +182,7 @@ export function ExerciseCard(props: ExerciseCardProps) {
             <th scope="col" className="pl-2 text-left">
               Previous
             </th>
-            <th scope="col">{unit}</th>
+            <th scope="col">{typedUnit}</th>
             <th scope="col">Reps</th>
             <th scope="col">
               <span className="sr-only">Done</span>
@@ -163,7 +229,7 @@ export function ExerciseCard(props: ExerciseCardProps) {
                 </td>
                 <td className={cx(cell, 'px-0.5')}>
                   <SetValueInput
-                    label={`${name} weight (${unit})`}
+                    label={`${name} weight (${typedUnit})`}
                     value={s.kg}
                     decimals
                     done={s.done}
@@ -215,7 +281,7 @@ export function ExerciseCard(props: ExerciseCardProps) {
         </p>
       )}
 
-      {notesOpen && <ExerciseNotes workoutId={workoutId} exerciseId={exercise.id} note={note} previous={previousNote} onAutoSaved={onNoteAutoSaved} />}
+      {notesOpen && <ExerciseNotes workoutId={workoutId} exerciseId={exercise.id} note={note} previous={previousNote} onAutoSaved={onNoteAutoSaved} flushRef={flushNote} />}
 
       <div className="mt-3 flex gap-2">
         <Button variant="surface" size="sm" icon={<Plus size={16} aria-hidden="true" />} onClick={() => void addSet(workoutId, exercise.id)}>
@@ -284,12 +350,15 @@ function ExerciseNotes({
   note,
   previous,
   onAutoSaved,
+  flushRef,
 }: {
   workoutId: string
   exerciseId: string
   note: string
   previous: PreviousNote | null
   onAutoSaved?: () => void
+  /** Lets the card save an unsaved note before it moves to another version of the exercise. */
+  flushRef: MutableRefObject<(() => Promise<void>) | null>
 }) {
   const [text, setText] = useState(note)
   const [saved, setSaved] = useState(note)
@@ -311,6 +380,18 @@ function ExerciseNotes({
       setSaving(false)
     }
   }
+
+  useEffect(() => {
+    flushRef.current = async () => {
+      const { text: t, saved: s } = latest.current
+      if (t.trim() === s.trim()) return
+      latest.current = { text: t, saved: t }
+      await setExerciseNote(workoutId, exerciseId, t.trim())
+    }
+    return () => {
+      flushRef.current = null
+    }
+  }, [workoutId, exerciseId, flushRef])
 
   // Safety net: never lose a note that wasn't saved with the button.
   useEffect(() => {

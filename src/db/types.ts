@@ -120,6 +120,17 @@ export interface Exercise {
    * (seed/alternatives.ts), not here. Not indexed, so adding it needed no schema change.
    */
   alternatives?: string[]
+  /** How the weight typed for this exercise is counted; missing = the default for its equipment (lib/calc/load.ts). */
+  load?: LoadRule
+}
+
+/** What a typed weight means: the full weight, each of two dumbbells, plates on one side, or all plates without the bar. */
+export type LoadMode = 'total' | 'each' | 'side' | 'plates'
+
+export interface LoadRule {
+  mode: LoadMode
+  /** Empty bar or sled, added for `side` and `plates`. */
+  barKg: number
 }
 
 export interface SplitExercise {
@@ -178,8 +189,10 @@ export interface WorkoutSet {
   /** Denormalised from the workout for fast history queries. */
   date: ISODate
   order: number
-  /** `null` until entered. Always stored in kg. */
+  /** `null` until entered. Stored in kg exactly as typed; lib/calc/load.ts works out the total lifted. */
   kg: number | null
+  /** Only when this set was typed under a different rule than its exercise uses now. */
+  load?: LoadRule
   reps: number | null
   isWarmup: boolean
   done: boolean

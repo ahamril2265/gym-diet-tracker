@@ -38,7 +38,7 @@ describe('CSV', () => {
     expect(await exportCsv(db, 'weight')).toBe('date,kg\r\n2026-09-20,58.2\r\n')
     expect(await exportCsv(db, 'measurements')).toBe('date,site,cm\r\n2026-09-20,waist,70\r\n')
     expect(await exportCsv(db, 'food')).toContain('2026-09-20,lunch,"Roti, ""fresh""",2 roti,80,211,7.2,40,1.9,no')
-    expect(await exportCsv(db, 'workouts')).toContain('2026-09-20,Push,Bench Press,1,no,60,5,')
+    expect(await exportCsv(db, 'workouts')).toContain('2026-09-20,Push,Bench Press,1,no,60,5,,140')
   })
 })
 

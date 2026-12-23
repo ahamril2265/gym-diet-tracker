@@ -14,7 +14,9 @@ import {
   removeExercise,
   replaceExercise,
   setExerciseNote,
+  setLoadRule,
   startWorkout,
+  switchVariant,
   updateSet,
 } from './workouts'
 
@@ -99,6 +101,62 @@ describe('replaceExercise (swap)', () => {
   })
 })
 
+describe('switchVariant (same lift, other equipment)', () => {
+  it('moves ticked sets and the note, and prefills the rest from the other version', async () => {
+    const id = await startWorkout('day-push')
+    const [first] = await setsOf(id, 'bench-press')
+    await updateSet(first!.id, { kg: 22.5, reps: 8, done: true, completedAt: 1 })
+    await setExerciseNote(id, 'bench-press', 'rack was busy')
+    expect(await switchVariant(id, 'bench-press', 'db-bench-press')).toBe(true)
+
+    const w = (await db.workouts.get(id))!
+    expect(w.exerciseOrder).toEqual(['db-bench-press', 'lateral-raise'])
+    expect(w.exerciseNotes).toEqual({ 'db-bench-press': 'rack was busy' })
+    const moved = await setsOf(id, 'db-bench-press')
+    expect(moved.map((s) => [s.order, s.kg, s.done])).toEqual([[0, 22.5, true], [1, null, false], [2, null, false]])
+    expect(await setsOf(id, 'bench-press')).toHaveLength(0)
+  })
+
+  it('refuses a version that is already in the session', async () => {
+    const id = await startWorkout('day-push')
+    expect(await switchVariant(id, 'bench-press', 'lateral-raise')).toBe(false)
+    expect(await setsOf(id, 'bench-press')).toHaveLength(3)
+  })
+})
+
+describe('setLoadRule', () => {
+  const d1 = new Date(2026, 8, 21, 18, 0)
+  const d2 = new Date(2026, 8, 24, 18, 0)
+  const full = { mode: 'total', barKg: 0 } as const
+
+  async function twoSessions() {
+    const w1 = await startWorkout('day-push', d1)
+    await logAll(w1, 'bench-press', 40, 5, d1.getTime() + 1000)
+    await finishWorkout(w1, d1.getTime() + 3_600_000)
+    return startWorkout('day-push', d2)
+  }
+  const best = async (id: string) => (await historyBestsFor('bench-press', (await db.workouts.get(id))!)).kgByReps[5]
+
+  it('recounts past sets when they were always typed this way', async () => {
+    const id = await twoSessions()
+    expect(await best(id)).toBe(100)
+    await setLoadRule('bench-press', full, true, id)
+    expect(await best(id)).toBe(40)
+    expect((await setsOf(id, 'bench-press')).map((s) => s.kg)).toEqual([40, 40, 40])
+  })
+
+  it('from now on: past totals stay, and prefilled and previous numbers are converted', async () => {
+    const id = await twoSessions()
+    const [first] = await setsOf(id, 'bench-press')
+    await updateSet(first!.id, { kg: 105 }) // typed today as the full weight, before changing the rule
+    await setLoadRule('bench-press', full, false, id)
+    expect(await best(id)).toBe(100)
+    expect((await setsOf(id, 'bench-press')).map((s) => s.kg)).toEqual([105, 100, 100])
+    const prev = await previousSetsFor('bench-press', (await db.workouts.get(id))!)
+    expect(prev.map((s) => s.kg)).toEqual([100, 100, 100])
+  })
+})
+
 describe('workout lifecycle', () => {
   it('starts from a split day with the planned exercises, targets and empty sets', async () => {
     const id = await startWorkout('day-push', new Date(2026, 8, 21, 18, 0))
@@ -168,7 +226,7 @@ describe('workout lifecycle', () => {
     const bests1 = await historyBestsFor('bench-press', (await db.workouts.get(w1))!)
     const bests2 = await historyBestsFor('bench-press', (await db.workouts.get(w2))!)
     expect(bests1.count).toBe(0)
-    expect(bests2.kgByReps[5]).toBe(100)
+    expect(bests2.kgByReps[5]).toBe(220) // 100 a side plus the 20 kg bar
   })
 
   it('adds, replaces and removes exercises and sets', async () => {
