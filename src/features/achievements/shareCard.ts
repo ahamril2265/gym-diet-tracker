@@ -1,18 +1,19 @@
 import type { Badge } from '../../lib/calc/achievements'
 import { fromISODate } from '../../lib/date'
 import { CARD_W as W, DISPLAY, finishCard, hexA, SANS, spaced, startCard, wrap } from '../../lib/cardCanvas'
-import { colors } from '../../theme/colors'
+import { activePalette } from '../../theme/theme'
 import { tierName } from './meta'
 
 /** Ring colour per tier (index 0 = one-off badges), matching the in-app medals. */
-const TIER_HEX = [colors.flame, colors.bronze, colors.silver, colors.accent, colors.platinum]
+const TIER_COLOR = ['flame', 'bronze', 'silver', 'accent', 'platinum'] as const
 
 /**
  * The picture shared for an earned badge (4:5, as social apps crop): medal, badge name and level, what it took,
  * the date and, if given, your name. `iconSvg` is the badge's icon as SVG markup.
  */
 export async function renderShareCard(badge: Badge, iconSvg: string, name: string): Promise<Blob> {
-  const tone = TIER_HEX[badge.tier] ?? colors.flame
+  const colors = activePalette()
+  const tone = colors[TIER_COLOR[badge.tier] ?? 'flame']
   const card = await startCard(tone, 470)
   const { ctx } = card
 

@@ -121,7 +121,7 @@ export function DataCard() {
         <h3 className="text-[13px] font-extrabold uppercase tracking-[0.08em] text-muted">Full backup (.json)</h3>
         {photoStats && photoStats.count > 0 && (
           <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-[14px] font-semibold">
-            <input type="checkbox" className="h-5 w-5 accent-[#FFB627]" checked={includePhotos} onChange={(e) => setIncludePhotos(e.target.checked)} />
+            <input type="checkbox" className="h-5 w-5 accent-accent" checked={includePhotos} onChange={(e) => setIncludePhotos(e.target.checked)} />
             Include progress photos ({photoStats.count}, about {formatBytes(Math.round(photoStats.bytes * 1.37))})
           </label>
         )}

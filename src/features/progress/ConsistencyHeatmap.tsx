@@ -2,13 +2,13 @@ import { ChartCard, DataTable } from '../../components/charts/ChartCard'
 import { heatLevel, type HeatCell } from '../../lib/calc/progress'
 import { fromISODate } from '../../lib/date'
 import { formatShortDate } from '../../lib/format'
-import { colors, goldRamp } from '../../theme/colors'
+import { colors, heatRamp } from '../../theme/colors'
 
 const DAY_LABELS = ['Mon', '', 'Wed', '', 'Fri', '', 'Sun']
-const LEVEL_COLOR = [colors['surface-2'], ...goldRamp] as const
+const LEVEL_COLOR = [colors['surface-2'], ...heatRamp] as const
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-/** 12 weeks × 7 days. Darker → lighter gold = more working sets that day (sequential, one hue). */
+/** 12 weeks × 7 days. A stronger colour = more working sets that day (sequential, one hue). */
 export function ConsistencyHeatmap({ grid }: { grid: HeatCell[][] }) {
   const days = grid.flat().filter((c) => !c.future)
   const trained = days.filter((c) => c.trained).length

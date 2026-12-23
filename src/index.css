@@ -5,7 +5,6 @@
 @layer base {
   html {
     background-color: theme('colors.bg');
-    color-scheme: dark;
     -webkit-tap-highlight-color: transparent;
     -webkit-text-size-adjust: 100%;
   }
@@ -14,6 +13,11 @@
     @apply bg-bg font-sans text-fg antialiased;
     min-height: 100dvh;
     overscroll-behavior-y: none;
+  }
+
+  .no-transitions,
+  .no-transitions * {
+    transition: none !important;
   }
 
   :focus-visible {

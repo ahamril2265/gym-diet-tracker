@@ -1,12 +1,13 @@
 import type { Config } from 'tailwindcss'
-import { colors } from './src/theme/colors.ts'
+import plugin from 'tailwindcss/plugin.js'
+import { colorVars, themeCss } from './src/theme/palettes.ts'
 
-/** Design tokens live in src/theme/colors.ts (shared with the charts). */
+/** Colours live in src/theme/palettes.ts, one set per theme. */
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
-      colors: { ...colors },
+      colors: colorVars(' / <alpha-value>'),
       fontFamily: {
         display: ['"Big Shoulders Display"', 'Impact', 'system-ui', 'sans-serif'],
         // 炎 watermark only; every phone OS ships one of these CJK fonts.
@@ -53,5 +54,5 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [plugin(({ addBase }) => addBase(themeCss()))],
 } satisfies Config

@@ -2,7 +2,7 @@ import type { WeightUnit } from '../../db/types'
 import type { RecapData, WeekRecap } from '../../lib/calc/recap'
 import { CARD_W, DISPLAY, finishCard, hexA, SANS, spaced, startCard } from '../../lib/cardCanvas'
 import { formatSet, formatVolume, formatWeekRange } from '../../lib/format'
-import { colors } from '../../theme/colors'
+import { activePalette } from '../../theme/theme'
 import { formatWeightChange } from './text'
 
 export interface RecapCardOptions {
@@ -27,6 +27,7 @@ export function recapCardItems(r: WeekRecap, exercises: RecapData['exercises'], 
 
 /** The picture shared for a week. */
 export async function renderRecapCard(r: WeekRecap, exercises: RecapData['exercises'], o: RecapCardOptions): Promise<Blob> {
+  const colors = activePalette()
   const card = await startCard(colors.flame, 420)
   const { ctx } = card
   const mid = CARD_W / 2

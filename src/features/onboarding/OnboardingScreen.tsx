@@ -125,7 +125,7 @@ export default function OnboardingScreen() {
               <label className="flex cursor-pointer items-start gap-3">
                 <input
                   type="checkbox"
-                  className="mt-0.5 h-5 w-5 shrink-0 accent-[#FFB627]"
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-accent"
                   checked={adult}
                   aria-invalid={adultError ? true : undefined}
                   aria-describedby={adultError ? adultErrorId : undefined}

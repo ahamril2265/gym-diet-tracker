@@ -3,12 +3,14 @@ import { router } from '../app/router'
 import { listenForReminderTaps } from './reminders'
 import { safeRoute } from './routes'
 import { syncSounds } from './sounds'
+import { syncSystemBars } from './systemBars'
 import { startWorkoutClock } from './workoutClock'
 import { WorkoutClock } from './workoutClockPlugin'
 
 /** Android app start-up: notification clock, reminder taps, deep links from notifications, back button. */
 export function startNativeApp() {
   syncSounds()
+  syncSystemBars()
   startWorkoutClock()
   listenForReminderTaps()
 

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { FlameHem, FlameKanji } from './FlameHem'
 
-/** The gold hero card: flame-hair gold with a crimson flame hem and a faint 炎 mark. */
+/** The hero card: the theme’s main colour with a flame hem and a faint 炎 mark. */
 export function HeroCard({ children, labelledBy }: { children: ReactNode; labelledBy?: string }) {
   return (
     <section

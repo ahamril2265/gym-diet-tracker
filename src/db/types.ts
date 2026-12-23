@@ -1,5 +1,6 @@
 import type { NutrientTracking, Nutrients } from '../lib/nutrients'
 import type { ToneId } from '../lib/tones'
+import type { ThemePref } from '../theme/theme'
 
 /** Local calendar date, `YYYY-MM-DD`. Every day-based table is keyed/indexed by this. */
 export type ISODate = string
@@ -95,6 +96,7 @@ export interface Settings {
   /** Extra nutrients the user tracks (fibre, sodium…) and their own daily targets. */
   nutrientTracking: NutrientTracking
   sounds: SoundSettings
+  theme: ThemePref
   /** Weight plates the gym has, in each unit. */
   plates: Record<WeightUnit, number[]>
 }

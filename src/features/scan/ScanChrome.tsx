@@ -216,7 +216,7 @@ export function ScanFrame({ aspect = 'barcode', label }: { aspect?: 'barcode' | 
         {aspect === 'barcode' && (
           <span className="absolute inset-x-4 inset-y-[8%]" aria-hidden="true">
             <span className="absolute inset-0 animate-scanline will-change-transform">
-              <span className="absolute inset-x-0 top-0 h-0.5 rounded-full bg-accent shadow-[0_0_12px_2px_rgba(255,182,39,0.7)]" />
+              <span className="absolute inset-x-0 top-0 h-0.5 rounded-full bg-accent shadow-[0_0_12px_2px_rgb(var(--c-accent)/0.7)]" />
             </span>
           </span>
         )}

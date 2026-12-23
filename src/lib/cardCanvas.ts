@@ -1,4 +1,4 @@
-import { colors } from '../theme/colors'
+import { activePalette } from '../theme/theme'
 import { APP_NAME } from './appInfo'
 
 /* Drawing helpers shared by the pictures you can share (badges, weekly recap): 4:5, as social apps crop. */
@@ -8,7 +8,7 @@ export const CARD_H = 1350
 export const DISPLAY = '"Big Shoulders Display", Impact, sans-serif'
 export const SANS = '"Manrope Variable", Manrope, system-ui, sans-serif'
 
-/** An empty card: dark, with a glow in `tone` around `glowY`. */
+/** An empty card in the current theme, with a glow in `tone` around `glowY`. */
 export async function startCard(tone: string, glowY: number): Promise<{ canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D }> {
   await Promise.all([document.fonts.load(`800 100px ${DISPLAY}`), document.fonts.load(`700 40px ${SANS}`)]).catch(() => undefined)
   const canvas = document.createElement('canvas')
@@ -16,7 +16,7 @@ export async function startCard(tone: string, glowY: number): Promise<{ canvas: 
   canvas.height = CARD_H
   const ctx = canvas.getContext('2d')
   if (!ctx) throw new Error('Canvas not available')
-  ctx.fillStyle = colors.bg
+  ctx.fillStyle = activePalette().bg
   ctx.fillRect(0, 0, CARD_W, CARD_H)
   const glow = ctx.createRadialGradient(CARD_W / 2, glowY, 40, CARD_W / 2, glowY, 560)
   glow.addColorStop(0, hexA(tone, 0.28))
@@ -30,6 +30,7 @@ export async function startCard(tone: string, glowY: number): Promise<{ canvas: 
 
 /** Adds the app name over a flame band, and gives the finished picture. */
 export function finishCard({ canvas, ctx }: { canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D }): Promise<Blob> {
+  const colors = activePalette()
   const band = ctx.createLinearGradient(0, CARD_H - 90, CARD_W, CARD_H)
   band.addColorStop(0, colors['flame-deep'])
   band.addColorStop(0.5, colors.ember)

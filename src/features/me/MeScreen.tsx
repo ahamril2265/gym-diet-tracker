@@ -1,4 +1,4 @@
-import { Bell, ChevronRight, DatabaseBackup, Dumbbell, Info, KeyRound, Leaf, ShieldCheck, Target, Trophy, UserRound, Volume2, Watch, type LucideIcon } from 'lucide-react'
+import { Bell, ChevronRight, DatabaseBackup, Dumbbell, Info, KeyRound, Leaf, Palette, ShieldCheck, Target, Trophy, UserRound, Volume2, Watch, type LucideIcon } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { cx } from '../../components/cx'
@@ -11,6 +11,7 @@ import { cmToFeetInches, formatWeight } from '../../lib/units'
 import { HealthNote } from '../legal/HealthNote'
 import { isNativeApp } from '../../native/platform'
 import { DEFAULT_NUTRIENT_TRACKING, NUTRIENT_INFO, type NutrientTracking } from '../../lib/nutrients'
+import { THEME_INFO } from '../../theme/theme'
 import { useAchievements } from '../achievements/useAchievements'
 import { backupStale, readLastBackup } from './lastBackup'
 import { ACTIVITY_OPTIONS, GOAL_LABEL } from './profileDraft'
@@ -71,6 +72,12 @@ export default function MeScreen() {
           icon={KeyRound}
           title="AI scanning (API key)"
           summary={settings.geminiApiKey ? 'Key saved' : 'No key: needed for photo scans'}
+        />
+        <MeRow
+          to="/me/theme"
+          icon={Palette}
+          title="Theme"
+          summary={settings.theme.matchPhone ? `Matches your phone: Daylight / ${THEME_INFO[settings.theme.dark].name}` : THEME_INFO[settings.theme.id].name}
         />
         <MeRow to="/me/reminders" icon={Bell} title="Reminders" summary={remindersOn ? `${remindersOn} on` : 'All off'} />
         <MeRow to="/me/sounds" icon={Volume2} title="Sounds" summary={`Rest timer: ${soundLabel(settings.sounds.rest)}${settings.sounds.restVibrate ? ' + vibration' : ''}`} />

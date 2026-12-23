@@ -7,7 +7,7 @@ export type ButtonSize = 'md' | 'sm'
 
 const variantClass: Record<ButtonVariant, string> = {
   accent: 'bg-accent text-on-accent active:brightness-95',
-  dark: 'bg-bg text-fg active:bg-black',
+  dark: 'bg-bg text-fg active:bg-surface-2',
   surface: 'bg-surface-2 text-fg border border-border active:bg-border',
   ghost: 'bg-transparent text-muted active:bg-surface-2',
   danger: 'bg-surface-2 text-danger border border-border active:bg-border',
