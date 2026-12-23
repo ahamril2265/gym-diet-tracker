@@ -6,6 +6,7 @@ import { useProfile, useSettings, useTargets } from '../../../hooks/useAppData'
 import { GoalModePicker } from '../GoalModePicker'
 import { MePage } from '../MePage'
 import { GOAL_LABEL } from '../profileDraft'
+import { TargetCheckCard } from '../TargetCheckCard'
 import { TargetsCard } from '../TargetsCard'
 
 export default function TargetsPage() {
@@ -29,7 +30,7 @@ export default function TargetsPage() {
             if (
               targets.isCustom &&
               !window.confirm(
-                `Switch to ${GOAL_LABEL[g]}? Your ${origin ? 'AI-set' : 'custom'} targets will be replaced with calculated ones for ${GOAL_LABEL[g]}.`,
+                `Switch to ${GOAL_LABEL[g]}? Your ${origin ? (origin.by === 'ai' ? 'AI-set' : 'learned') : 'custom'} targets will be replaced with calculated ones for ${GOAL_LABEL[g]}.`,
               )
             ) {
               return
@@ -40,6 +41,8 @@ export default function TargetsPage() {
       </section>
 
       <TargetsCard key={`${targets.isCustom ? 'custom' : 'calc'}-${origin?.at ?? 0}`} info={targets} origin={origin} />
+
+      <TargetCheckCard settings={settings} />
 
       <section className="card flex flex-col gap-3 p-4" aria-labelledby="ai-targets-h">
         <h2 id="ai-targets-h" className="h-display text-[22px]">

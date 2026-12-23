@@ -24,6 +24,7 @@ import { planForDate } from '../../lib/calc/schedule'
 import { estimateSessionMinutes } from '../../lib/calc/workoutTime'
 import { formatHeaderDate, toISODate, WEEKDAY_SHORT } from '../../lib/date'
 import { GOAL_LABEL } from '../me/profileDraft'
+import { TargetSuggestionLink } from '../me/TargetCheckCard'
 import { MondayRecapCard } from '../recap/RecapCards'
 import { ResumeCard } from '../workout/ResumeCard'
 import { LastSessionCard } from './LastSessionCard'
@@ -101,6 +102,8 @@ export default function TodayScreen() {
       <ReminderBanner />
 
       <MondayRecapCard now={now} />
+
+      <TargetSuggestionLink />
 
       <section className="card flex items-center gap-5 p-5" aria-label="Calories today">
         <Ring

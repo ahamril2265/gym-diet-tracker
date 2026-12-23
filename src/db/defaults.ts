@@ -9,6 +9,7 @@ export const DEFAULT_SETTINGS: Settings = {
   onboarded: false,
   targetsOverride: null,
   targetsOrigin: null,
+  targetCheck: { enabled: true, lastAt: null },
   activeSplitId: null,
   restCompoundSec: 150,
   restAccessorySec: 90,

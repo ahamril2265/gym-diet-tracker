@@ -1,4 +1,4 @@
-import { Pencil, RotateCcw, Sparkles } from 'lucide-react'
+import { Pencil, RotateCcw, Sparkles, TrendingUp } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '../../components/Button'
 import { Chip } from '../../components/Chip'
@@ -57,7 +57,7 @@ export function TargetsCard({ info, origin }: { info: TargetsInfo; origin?: Targ
         <h2 id="targets-h" className="h-display text-[24px]">
           Daily targets
         </h2>
-        {info.isCustom ? <Chip tone="flame">{origin ? 'Custom · AI' : 'Custom'}</Chip> : <Chip>Calculated</Chip>}
+        {info.isCustom ? <Chip tone="flame">{origin ? (origin.by === 'ai' ? 'Custom · AI' : 'Learned') : 'Custom'}</Chip> : <Chip>Calculated</Chip>}
       </div>
 
       {editing ? (
@@ -108,10 +108,15 @@ export function TargetsCard({ info, origin }: { info: TargetsInfo; origin?: Targ
           {info.isCustom && origin && (
             <div className="mt-3 rounded-btn-sm border border-border bg-surface-2 p-3 text-[13px]">
               <p className="flex items-center gap-1.5 font-bold">
-                <Sparkles size={14} className="text-accent" aria-hidden="true" /> Set with AI on{' '}
+                {origin.by === 'ai' ? (
+                  <Sparkles size={14} className="text-accent" aria-hidden="true" />
+                ) : (
+                  <TrendingUp size={14} className="text-accent" aria-hidden="true" />
+                )}
+                {origin.by === 'ai' ? 'Set with AI on' : 'From your food and weight, set on'}{' '}
                 {new Date(origin.at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
               </p>
-              {origin.reason && <p className="mt-1 text-muted">“{origin.reason}”</p>}
+              {origin.reason && <p className="mt-1 text-muted">{origin.by === 'ai' ? `“${origin.reason}”` : origin.reason}</p>}
             </div>
           )}
           {info.isCustom && (

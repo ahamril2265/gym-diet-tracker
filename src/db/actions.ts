@@ -45,13 +45,13 @@ export async function updateProfile(patch: Partial<ProfileInput>): Promise<void>
 export async function setGoalMode(goal: GoalMode): Promise<void> {
   await db.transaction('rw', db.profile, db.settings, async () => {
     await db.profile.update('me', { goal, updatedAt: Date.now() })
-    await db.settings.update('app', { targetsOverride: null, targetsOrigin: null })
+    await db.settings.update('app', { targetsOverride: null, targetsOrigin: null, 'targetCheck.lastAt': toISODate() })
   })
 }
 
 /** Your own targets (or `null` for calculated ones). A manual change means they're no longer the AI's. */
 export async function setTargetsOverride(targets: MacroTargets | null): Promise<void> {
-  await db.settings.update('app', { targetsOverride: targets, targetsOrigin: null })
+  await db.settings.update('app', { targetsOverride: targets, targetsOrigin: null, 'targetCheck.lastAt': toISODate() })
 }
 
 /**
@@ -65,6 +65,7 @@ export async function applyAiTargets(input: { targets: MacroTargets; nutrients: 
     await db.settings.update('app', {
       targetsOverride: input.targets,
       targetsOrigin: { by: 'ai', at: now, reason: input.reason },
+      'targetCheck.lastAt': toISODate(),
       nutrientTracking: { ...tracking, targets: { ...tracking.targets, ...input.nutrients } },
     })
   })

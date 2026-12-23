@@ -35,13 +35,16 @@ export interface Profile {
   updatedAt: number
 }
 
-export interface TargetsOrigin {
-  by: 'ai'
+export type TargetsOrigin = {
   /** When they were applied. */
   at: number
-  /** The AI's short reason, shown with the targets. */
+  /** Short reason, shown with the targets. */
   reason: string
-}
+} & (
+  | { by: 'ai' }
+  /** Suggested from the food log and weight trend. `gap`: kcal from maintenance they aim for. */
+  | { by: 'learned'; gap: number }
+)
 
 export interface ReminderSetting {
   enabled: boolean
@@ -71,8 +74,10 @@ export interface Settings {
   onboarded: boolean
   /** `null` means "use the calculated targets". */
   targetsOverride: MacroTargets | null
-  /** Set when the custom targets came from an AI answer (cleared by any manual change or reset). */
+  /** Set when the custom targets came from an AI answer or a suggestion (cleared by any manual change or reset). */
   targetsOrigin: TargetsOrigin | null
+  /** Weekly suggestions from the food log and weight trend. `lastAt`: when targets last changed or one was declined. */
+  targetCheck: { enabled: boolean; lastAt: ISODate | null }
   activeSplitId: string | null
   restCompoundSec: number
   restAccessorySec: number

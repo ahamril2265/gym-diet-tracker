@@ -10,6 +10,7 @@ import { bmrMifflinStJeor, kcalFromMacros, tdee } from '../../../lib/calc/target
 import { DEFAULT_NUTRIENT_TRACKING, formatNutrient, NUTRIENT_INFO, nutrientTargets, type NutrientKey } from '../../../lib/nutrients'
 import { buildTargetsPrompt, parseTargetsImport, type ImportedTargets } from '../../../lib/targetsImport'
 import { isNativeApp } from '../../../native/platform'
+import { CompareRow } from '../CompareRow'
 import { MePage } from '../MePage'
 
 const MACRO_ROWS: { key: keyof MacroTargets; label: string; unit: string }[] = [
@@ -235,26 +236,5 @@ export default function AiTargetsPage() {
         </section>
       )}
     </MePage>
-  )
-}
-
-function CompareRow({ label, now, next, diff, unit }: { label: string; now: string; next: string; diff: number; unit: string }) {
-  const rounded = Math.round(diff * 10) / 10
-  return (
-    <tr>
-      <th scope="row" className="py-2 text-left font-bold">
-        {label}
-      </th>
-      <td className="py-2 text-right text-muted">{now}</td>
-      <td className="py-2 text-right font-extrabold">
-        {next}
-        {rounded !== 0 && (
-          <span className="block text-[11px] font-semibold text-faint">
-            {rounded > 0 ? '+' : '−'}
-            {Math.abs(rounded).toLocaleString('en-IN')} {unit}
-          </span>
-        )}
-      </td>
-    </tr>
   )
 }
