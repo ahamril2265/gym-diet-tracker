@@ -1,4 +1,5 @@
 import type { NutrientTracking, Nutrients } from '../lib/nutrients'
+import type { ToneId } from '../lib/tones'
 
 /** Local calendar date, `YYYY-MM-DD`. Every day-based table is keyed/indexed by this. */
 export type ISODate = string
@@ -48,6 +49,22 @@ export interface ReminderSetting {
 }
 
 /** Singleton row, id is always `'app'`. */
+/** An alert sound: one of the app's tones, the phone's default, a sound picked from the phone (Android), or none. */
+export interface SoundChoice {
+  id: ToneId | 'default' | 'phone' | 'silent'
+  /** For `phone`: Android's address of the sound, and its name. */
+  uri?: string
+  name?: string
+}
+
+export interface SoundSettings {
+  rest: SoundChoice
+  /** 0–1, for the sound played with the app open. */
+  restVolume: number
+  restVibrate: boolean
+  reminder: SoundChoice
+}
+
 export interface Settings {
   id: 'app'
   onboarded: boolean
@@ -77,6 +94,7 @@ export interface Settings {
   seedVersions: Record<string, number>
   /** Extra nutrients the user tracks (fibre, sodium…) and their own daily targets. */
   nutrientTracking: NutrientTracking
+  sounds: SoundSettings
 }
 
 export type Muscle =

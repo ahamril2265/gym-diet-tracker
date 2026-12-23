@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { isNativeApp } from '../native/platform'
+import { renderTone, type ToneId } from './tones'
 
 /*
  * Sound, vibration and screen wake lock. All optional browser features: every call is guarded and
@@ -18,24 +19,40 @@ export function unlockAudio(): void {
   }
 }
 
-/** Three short rising beeps. */
-export function playRestDone(): void {
-  if (!audio || audio.state !== 'running') return
-  const t0 = audio.currentTime + 0.02
-  const tones = [880, 880, 1320]
-  tones.forEach((freq, i) => {
-    const osc = audio!.createOscillator()
-    const gain = audio!.createGain()
-    const start = t0 + i * 0.22
-    osc.type = 'sine'
-    osc.frequency.value = freq
-    gain.gain.setValueAtTime(0.0001, start)
-    gain.gain.exponentialRampToValueAtTime(0.35, start + 0.02)
-    gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.18)
-    osc.connect(gain).connect(audio!.destination)
-    osc.start(start)
-    osc.stop(start + 0.2)
-  })
+const buffers = new Map<ToneId, AudioBuffer>()
+let playing: AudioBufferSourceNode | null = null
+
+/** Plays one of the app's tones once. `volume` is 0–1. Does nothing if the browser hasn't allowed sound yet. */
+export async function playTone(id: ToneId, volume: number): Promise<void> {
+  const ctx = audio
+  if (!ctx) return
+  // Right after unlocking, the context takes a moment to start (and never does without a tap).
+  if (ctx.state !== 'running') await Promise.race([ctx.resume().catch(() => {}), new Promise((r) => setTimeout(r, 400))])
+  if ((ctx.state as AudioContextState) !== 'running') return
+  let buffer = buffers.get(id)
+  if (!buffer) {
+    const samples = renderTone(id, ctx.sampleRate)
+    buffer = ctx.createBuffer(1, samples.length, ctx.sampleRate)
+    buffer.copyToChannel(samples, 0)
+    buffers.set(id, buffer)
+  }
+  stopTone()
+  const source = ctx.createBufferSource()
+  const gain = ctx.createGain()
+  source.buffer = buffer
+  gain.gain.value = volume
+  source.connect(gain).connect(ctx.destination)
+  source.start()
+  playing = source
+}
+
+export function stopTone(): void {
+  try {
+    playing?.stop()
+  } catch {
+    // Already ended.
+  }
+  playing = null
 }
 
 export function vibrate(pattern: number | number[]): void {

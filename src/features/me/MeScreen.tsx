@@ -1,4 +1,4 @@
-import { Bell, ChevronRight, DatabaseBackup, Dumbbell, Info, KeyRound, Leaf, ShieldCheck, Target, Trophy, UserRound, Watch, type LucideIcon } from 'lucide-react'
+import { Bell, ChevronRight, DatabaseBackup, Dumbbell, Info, KeyRound, Leaf, ShieldCheck, Target, Trophy, UserRound, Volume2, Watch, type LucideIcon } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { cx } from '../../components/cx'
@@ -6,6 +6,7 @@ import { ScreenHeader } from '../../components/ScreenHeader'
 import { ScreenSkeleton } from '../../components/Skeleton'
 import type { LengthUnit, Settings } from '../../db/types'
 import { useActiveSplit, useProfile, useSettings, useTargets } from '../../hooks/useAppData'
+import { soundLabel } from '../../lib/sounds'
 import { cmToFeetInches, formatWeight } from '../../lib/units'
 import { HealthNote } from '../legal/HealthNote'
 import { isNativeApp } from '../../native/platform'
@@ -72,6 +73,7 @@ export default function MeScreen() {
           summary={settings.geminiApiKey ? 'Key saved' : 'No key: needed for photo scans'}
         />
         <MeRow to="/me/reminders" icon={Bell} title="Reminders" summary={remindersOn ? `${remindersOn} on` : 'All off'} />
+        <MeRow to="/me/sounds" icon={Volume2} title="Sounds" summary={`Rest timer: ${soundLabel(settings.sounds.rest)}${settings.sounds.restVibrate ? ' + vibration' : ''}`} />
         {isNativeApp() && (
           <MeRow to="/me/watch" icon={Watch} title="Watch & health data" summary={settings.watchLinked ? 'Linked to Health Connect' : 'Not linked'} />
         )}

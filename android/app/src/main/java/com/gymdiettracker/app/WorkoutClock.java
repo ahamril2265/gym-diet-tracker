@@ -9,8 +9,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
-import android.media.AudioAttributes;
-import android.media.RingtoneManager;
 import android.os.Build;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
@@ -26,7 +24,6 @@ import androidx.core.content.ContextCompat;
 final class WorkoutClock {
 
     static final String CHANNEL_ONGOING = "workout_clock";
-    static final String CHANNEL_ALERT = "rest_alert";
     static final int ONGOING_ID = 7301;
     static final int ALERT_ID = 7302;
 
@@ -155,15 +152,7 @@ final class WorkoutClock {
         ongoing.setSound(null, null);
         nm.createNotificationChannel(ongoing);
 
-        NotificationChannel alert = new NotificationChannel(CHANNEL_ALERT, "Rest over", NotificationManager.IMPORTANCE_HIGH);
-        alert.setDescription("Sound and vibration when your rest between sets ends");
-        alert.enableVibration(true);
-        alert.setVibrationPattern(new long[] { 0, 300, 120, 300 });
-        alert.setSound(
-            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION),
-            new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT).build()
-        );
-        nm.createNotificationChannel(alert);
+        Sounds.restChannel(c);
     }
 
     static boolean canPost(Context c) {
@@ -227,16 +216,14 @@ final class WorkoutClock {
     @SuppressWarnings("MissingPermission")
     static void postAlert(Context c, State s) {
         if (!canPost(c)) return;
-        ensureChannels(c);
-        NotificationCompat.Builder b = new NotificationCompat.Builder(c, CHANNEL_ALERT)
+        // Sound and vibration come from the channel (Me → Sounds).
+        NotificationCompat.Builder b = new NotificationCompat.Builder(c, Sounds.restChannel(c))
             .setSmallIcon(R.drawable.ic_stat_flame)
             .setColor(0xFFFFB627)
             .setContentTitle("Rest over — go!")
             .setContentText(s.nextLabel != null ? "Next: " + s.nextLabel : s.title)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
-            .setDefaults(NotificationCompat.DEFAULT_SOUND)
-            .setVibrate(new long[] { 0, 300, 120, 300 })
             .setAutoCancel(true)
             .setTimeoutAfter(2 * 60_000)
             .setContentIntent(openApp(c, "/workout/" + s.workoutId, 3));

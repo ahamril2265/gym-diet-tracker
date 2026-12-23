@@ -14,7 +14,8 @@
     "icons": "pwa-assets-generator",
     "android:sync": "npm run build && cap sync android",
     "android:open": "cap open android",
-    "android:assets": "node scripts/android-assets.mjs"
+    "android:assets": "node scripts/android-assets.mjs",
+    "tones": "node scripts/make-tones.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.2",

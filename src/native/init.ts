@@ -2,11 +2,13 @@ import { App } from '@capacitor/app'
 import { router } from '../app/router'
 import { listenForReminderTaps } from './reminders'
 import { safeRoute } from './routes'
+import { syncSounds } from './sounds'
 import { startWorkoutClock } from './workoutClock'
 import { WorkoutClock } from './workoutClockPlugin'
 
 /** Android app start-up: notification clock, reminder taps, deep links from notifications, back button. */
 export function startNativeApp() {
+  syncSounds()
   startWorkoutClock()
   listenForReminderTaps()
 

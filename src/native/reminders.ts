@@ -2,6 +2,7 @@ import { LocalNotifications } from '@capacitor/local-notifications'
 import { router } from '../app/router'
 import { isPlannedReminderId, type NotifySupport, type PlannedReminder } from '../lib/reminders'
 import { safeRoute } from './routes'
+import { reminderChannel } from './sounds'
 
 /*
  * Android app: reminders are handed to Android's own alarm scheduler, so they fire on time with the app
@@ -9,20 +10,7 @@ import { safeRoute } from './routes'
  * weigh-in cancels today's weigh-in reminder — but only re-sent to Android when it actually differs.
  */
 
-const CHANNEL = 'reminders'
-let channelReady: Promise<void> | null = null
 let lastPlan = ''
-
-function ensureChannel() {
-  channelReady ??= LocalNotifications.createChannel({
-    id: CHANNEL,
-    name: 'Reminders',
-    description: 'Workout, weigh-in and water reminders',
-    importance: 3,
-    visibility: 1,
-  }).catch(() => {})
-  return channelReady
-}
 
 /**
  * The notifications plugin opens Android's "Alarms & reminders" settings page by itself if asked for an
@@ -39,6 +27,8 @@ async function exactAllowed(): Promise<boolean> {
   }
 }
 
+const channel = () => reminderChannel().catch(() => 'reminders')
+
 // Calls can overlap (e.g. a toggle and a time change in quick succession); run them one after another so
 // one sync's cancel can't wipe out another's schedule.
 let queue: Promise<void> = Promise.resolve()
@@ -49,12 +39,12 @@ export function syncNativeReminders(plan: PlannedReminder[]): Promise<void> {
 }
 
 async function doSync(plan: PlannedReminder[]): Promise<void> {
-  const exact = await exactAllowed()
-  const key = JSON.stringify([exact, plan.map((p) => [p.id, p.at.getTime(), p.body])])
+  // Each sound has its own channel, so changing it reschedules the plan on the new one.
+  const [exact, channelId] = await Promise.all([exactAllowed(), channel()])
+  const key = JSON.stringify([exact, channelId, plan.map((p) => [p.id, p.at.getTime(), p.body])])
   if (key === lastPlan) return
   lastPlan = key
   try {
-    await ensureChannel()
     const pending = await LocalNotifications.getPending()
     const ours = pending.notifications.filter((n) => isPlannedReminderId(n.id))
     if (ours.length) await LocalNotifications.cancel({ notifications: ours.map((n) => ({ id: n.id })) })
@@ -64,7 +54,7 @@ async function doSync(plan: PlannedReminder[]): Promise<void> {
         id: p.id,
         title: p.title,
         body: p.body,
-        channelId: CHANNEL,
+        channelId,
         smallIcon: 'ic_stat_flame',
         iconColor: '#FFB627',
         schedule: { at: p.at, allowWhileIdle: true },
@@ -97,14 +87,14 @@ export async function requestNativeNotify(): Promise<NotifySupport> {
 }
 
 export async function testNativeNotification(): Promise<void> {
-  await ensureChannel()
+  const channelId = await channel()
   await LocalNotifications.schedule({
     notifications: [
       {
         id: 99,
         title: 'Reminders are on',
         body: 'This is how reminders will look.',
-        channelId: CHANNEL,
+        channelId,
         smallIcon: 'ic_stat_flame',
         iconColor: '#FFB627',
         schedule: { at: new Date(Date.now() + 1000) },

@@ -79,6 +79,7 @@ export const router = createBrowserRouter([
               { path: 'me/training', lazy: screen(() => import('../features/me/pages/TrainingPage')) },
               { path: 'me/ai', lazy: screen(() => import('../features/me/pages/AiPage')) },
               { path: 'me/reminders', lazy: screen(() => import('../features/me/pages/RemindersPage')) },
+              { path: 'me/sounds', lazy: screen(() => import('../features/me/pages/SoundsPage')) },
               { path: 'me/watch', lazy: screen(() => import('../features/me/pages/WatchPage')) },
               { path: 'me/data', lazy: screen(() => import('../features/me/pages/DataPage')) },
             ],

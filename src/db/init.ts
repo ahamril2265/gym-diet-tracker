@@ -13,7 +13,7 @@ export async function initDb(db: AppDB): Promise<Settings> {
     const stored = await db.settings.get('app')
     // Fields added to Settings in later versions get their defaults.
     let settings: Settings = { ...DEFAULT_SETTINGS, ...stored }
-    if (!stored) await db.settings.put(settings)
+    if (!stored || Object.keys(DEFAULT_SETTINGS).some((k) => !(k in stored))) await db.settings.put(settings)
 
     if ((settings.seedVersions.exercises ?? 0) < EXERCISE_SEED_VERSION) {
       const existing = new Set(await db.exercises.toCollection().primaryKeys())
