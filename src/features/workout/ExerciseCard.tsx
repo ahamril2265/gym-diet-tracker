@@ -1,14 +1,15 @@
-import { ArrowLeftRight, ArrowRight, Check, ChevronRight, CopyPlus, NotebookPen, Plus, Trash } from 'lucide-react'
+import { ArrowLeftRight, ArrowRight, Check, ChevronRight, CopyPlus, NotebookPen, Plus, Trash, TrendingUp } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { BottomSheet } from '../../components/BottomSheet'
 import { Button, IconButton } from '../../components/Button'
 import { cx } from '../../components/cx'
 import { EQUIPMENT_LABEL, MUSCLE_LABEL } from '../../db/seed/exercises'
 import type { Exercise, WeightUnit, WorkoutSet } from '../../db/types'
-import { addSet, deleteSet, setExerciseNote, updateSet, type PreviousNote } from '../../db/workouts'
+import { addSet, deleteSet, fillSets, setExerciseNote, updateSet, type PreviousNote } from '../../db/workouts'
 import { fromISODate } from '../../lib/date'
 import { loadModeLabel, loadModesFor, loadRuleOf, totalKg, withTotals } from '../../lib/calc/load'
 import { detectPRs, matchPrevious, type Bests } from '../../lib/calc/strength'
+import { loggedSets, type LoggedSet, type Suggestion } from '../../lib/calc/suggest'
 import { haptic, unlockAudio } from '../../lib/feedback'
 import { formatSet, formatShortDate, formatTarget, formatWeightValue } from '../../lib/format'
 import { restTimer } from '../../lib/restTimer'
@@ -24,6 +25,8 @@ export interface ExerciseCardProps {
   exercise: Exercise
   sets: WorkoutSet[]
   previous: WorkoutSet[]
+  /** What to lift today; `null` without history, or for cardio and mobility. */
+  suggestion: Suggestion | null
   bests: Bests
   target: { sets: number; repMin: number; repMax: number }
   unit: WeightUnit
@@ -44,7 +47,7 @@ export interface ExerciseCardProps {
 }
 
 export function ExerciseCard(props: ExerciseCardProps) {
-  const { workoutId, exercise, sets, previous, bests, target, unit, restSec, note, previousNote, onNoteAutoSaved, onNext, variants, inSession, onVariant, onReplace, onRemove } = props
+  const { workoutId, exercise, sets, previous, suggestion, bests, target, unit, restSec, note, previousNote, onNoteAutoSaved, onNext, variants, inSession, onVariant, onReplace, onRemove } = props
   const [optionsFor, setOptionsFor] = useState<WorkoutSet | null>(null)
   // Open when there's a note from today or from last time, so last time's note is seen.
   const [notesOpen, setNotesOpen] = useState(note !== '' || previousNote !== null)
@@ -167,6 +170,8 @@ export function ExerciseCard(props: ExerciseCardProps) {
         </button>
       )}
       <LoadSheet open={loadOpen} onClose={() => setLoadOpen(false)} workoutId={workoutId} exercise={exercise} unit={unit} hasPast={previous.length > 0} />
+
+      {suggestion && <SuggestionPanel workoutId={workoutId} exerciseId={exercise.id} sets={sets} previous={previous} suggestion={suggestion} />}
 
       <table className="mt-3 w-full table-fixed border-separate border-spacing-y-1">
         <colgroup>
@@ -334,6 +339,48 @@ export function ExerciseCard(props: ExerciseCardProps) {
         )}
       </BottomSheet>
     </section>
+  )
+}
+
+/** Today's suggestion with its reason, and a button to switch between it and last time's numbers. */
+function SuggestionPanel({
+  workoutId,
+  exerciseId,
+  sets,
+  previous,
+  suggestion,
+}: {
+  workoutId: string
+  exerciseId: string
+  sets: WorkoutSet[]
+  previous: WorkoutSet[]
+  suggestion: Suggestion
+}) {
+  const working = sets.filter((s) => !s.isWarmup)
+  if (working.every((s) => s.done)) return null
+  const last = loggedSets(previous)
+  const filledWith = (numbers: LoggedSet[]) =>
+    working.every((s, i) => {
+      const n = numbers[i] ?? numbers[numbers.length - 1]
+      return s.done || (n !== undefined && s.reps === n.reps && s.kg !== null && Math.abs(s.kg - n.kg) < 0.01)
+    })
+  const using = filledWith(suggestion.sets)
+  return (
+    <div className="mt-3 rounded-btn-sm border border-accent/40 bg-accent/10 p-3">
+      <p className="flex items-center gap-2 text-[15px] font-bold">
+        <TrendingUp size={18} className="shrink-0 text-accent" aria-hidden="true" />
+        <span>
+          <span className="sr-only">Suggested today: </span>
+          {suggestion.title}
+        </span>
+      </p>
+      <p className="mt-1 text-[13px] font-medium text-muted">{suggestion.reason}</p>
+      {!(using && filledWith(last)) && (
+        <Button variant="surface" size="sm" className="mt-2" onClick={() => void fillSets(workoutId, exerciseId, using ? last : suggestion.sets)}>
+          {using ? 'Use last time’s numbers' : 'Use suggestion'}
+        </Button>
+      )}
+    </div>
   )
 }
 

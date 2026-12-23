@@ -6,6 +6,8 @@ import {
   addExercise,
   addSet,
   deleteWorkout,
+  exerciseHistory,
+  fillSets,
   finishWorkout,
   getActiveWorkout,
   historyBestsFor,
@@ -157,6 +159,55 @@ describe('setLoadRule', () => {
   })
 })
 
+describe('what to lift today', () => {
+  const at = (d: number) => new Date(2026, 8, d, 18, 0)
+  async function session(d: number, kg: number, reps: number, dayId = 'day-push') {
+    const id = await startWorkout(dayId, at(d))
+    await logAll(id, 'bench-press', kg, reps, at(d).getTime() + 1000)
+    await finishWorkout(id, at(d).getTime() + 3_600_000)
+  }
+  const numbers = async (id: string) => (await setsOf(id, 'bench-press')).map((s) => [s.kg, s.reps])
+
+  it('fills in more weight after the top of the range, and can go back to last time without touching ticked sets', async () => {
+    await session(21, 20, 8)
+    const id = await startWorkout('day-push', at(24))
+    expect(await numbers(id)).toEqual([[21.25, 6], [21.25, 6], [21.25, 6]]) // 2.5 kg more on the bar
+    const [first] = await setsOf(id, 'bench-press')
+    await updateSet(first!.id, { done: true, completedAt: at(24).getTime() + 1 })
+    await fillSets(id, 'bench-press', [{ kg: 20, reps: 8 }])
+    expect(await numbers(id)).toEqual([[21.25, 6], [20, 8], [20, 8]])
+  })
+
+  it('looks at the last two sessions, each with the range planned that day', async () => {
+    await session(21, 40, 4)
+    await session(24, 40, 5)
+    const id = await startWorkout('day-push', at(27))
+    // Total 100 kg, so 10 kg off: 5 a side.
+    expect(await numbers(id)).toEqual([[35, 6], [35, 6], [35, 6]])
+    expect((await exerciseHistory('bench-press', (await db.workouts.get(id))!)).suggestion?.kind).toBe('down')
+  })
+
+  it('repeats warm-ups as they were', async () => {
+    const id = await startWorkout('day-push', at(21))
+    await logAll(id, 'bench-press', 20, 8, at(21).getTime() + 1000)
+    const [warm] = await setsOf(id, 'bench-press')
+    await updateSet(warm!.id, { isWarmup: true, kg: 5, reps: 12 })
+    await addSet(id, 'bench-press')
+    const added = (await setsOf(id, 'bench-press')).at(-1)!
+    await updateSet(added.id, { done: true, completedAt: at(21).getTime() + 9000 })
+    await finishWorkout(id, at(21).getTime() + 3_600_000)
+    expect(await numbers(await startWorkout('day-push', at(24)))).toEqual([[5, 12], [21.25, 6], [21.25, 6], [21.25, 6]])
+  })
+
+  it('converts suggested numbers too when the way weight is typed changes from now on', async () => {
+    await session(21, 20, 8)
+    const id = await startWorkout('day-push', at(24))
+    await setLoadRule('bench-press', { mode: 'total', barKg: 0 }, false, id)
+    expect(await numbers(id)).toEqual([[62.5, 6], [62.5, 6], [62.5, 6]])
+    expect((await exerciseHistory('bench-press', (await db.workouts.get(id))!)).suggestion?.sets[0]).toEqual({ kg: 62.5, reps: 6 })
+  })
+})
+
 describe('workout lifecycle', () => {
   it('starts from a split day with the planned exercises, targets and empty sets', async () => {
     const id = await startWorkout('day-push', new Date(2026, 8, 21, 18, 0))
@@ -189,7 +240,7 @@ describe('workout lifecycle', () => {
     expect(await getActiveWorkout()).toBeUndefined()
   })
 
-  it('prefills the next session from the last one and exposes it as PREVIOUS', async () => {
+  it('prefills the next session with the suggestion and exposes the last one as PREVIOUS', async () => {
     const monday = new Date(2026, 8, 21, 18, 0)
     const first = await startWorkout('day-push', monday)
     await logAll(first, 'bench-press', 100, 5, monday.getTime() + 60_000)
@@ -198,10 +249,11 @@ describe('workout lifecycle', () => {
     const thursday = new Date(2026, 8, 24, 18, 0)
     const second = await startWorkout('day-push', thursday)
     const bench = await setsOf(second, 'bench-press')
+    // 5 reps is under the 6–8 planned: same weight, one more.
     expect(bench.map((s) => [s.kg, s.reps])).toEqual([
-      [100, 5],
-      [100, 5],
-      [100, 5],
+      [100, 6],
+      [100, 6],
+      [100, 6],
     ])
     // Lateral raise was never logged: still empty.
     expect((await setsOf(second, 'lateral-raise')).every((s) => s.kg === null)).toBe(true)

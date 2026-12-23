@@ -1,5 +1,6 @@
 import Dexie from 'dexie'
 import { bestsOf, planSets, type Bests } from '../lib/calc/strength'
+import { loggedSets, suggestNext, type LoggedSet, type RepTarget, type Suggestion } from '../lib/calc/suggest'
 import { loadRuleOf, sameRule, totalKg, typedKg, withTotals } from '../lib/calc/load'
 import { toISODate } from '../lib/date'
 import { uid } from '../lib/id'
@@ -48,23 +49,59 @@ export async function previousSetsFor(
   exerciseId: string,
   workout?: Pick<Workout, 'id' | 'date' | 'startedAt'>,
 ): Promise<WorkoutSet[]> {
-  const sets = (await doneSetsFor(exerciseId)).filter((s) => !workout || isBefore(s, workout))
-  // Pick the session whose latest ticked set is newest.
-  let latestId: string | null = null
-  let latestKey = ''
-  for (const s of sets) {
+  return (await lastSessionsFor(exerciseId, workout, 1))[0] ?? []
+}
+
+/** Like previousSetsFor, for the `count` most recent sessions, newest first. */
+async function lastSessionsFor(
+  exerciseId: string,
+  workout: Pick<Workout, 'id' | 'date' | 'startedAt'> | undefined,
+  count: number,
+): Promise<WorkoutSet[][]> {
+  const byWorkout = new Map<string, { key: string; sets: WorkoutSet[] }>()
+  for (const s of await doneSetsFor(exerciseId)) {
+    if (workout && !isBefore(s, workout)) continue
+    // Sessions are ordered by their latest ticked set.
     const key = `${s.date}|${String(s.completedAt ?? 0).padStart(15, '0')}`
-    if (key > latestKey) {
-      latestKey = key
-      latestId = s.workoutId
-    }
+    const session = byWorkout.get(s.workoutId) ?? { key, sets: [] }
+    session.sets.push(s)
+    if (key > session.key) session.key = key
+    byWorkout.set(s.workoutId, session)
   }
-  if (!latestId) return []
   const rule = loadRuleOf(await db.exercises.get(exerciseId))
-  return sets
-    .filter((s) => s.workoutId === latestId)
-    .sort((a, b) => a.order - b.order)
-    .map(({ load, ...s }) => (load && s.kg !== null ? { ...s, kg: typedKg(totalKg(s.kg, load), rule) } : s))
+  return [...byWorkout.values()]
+    .sort((a, b) => (a.key < b.key ? 1 : -1))
+    .slice(0, count)
+    .map(({ sets }) =>
+      sets
+        .sort((a, b) => a.order - b.order)
+        .map(({ load, ...s }) => (load && s.kg !== null ? { ...s, kg: typedKg(totalKg(s.kg, load), rule) } : s)),
+    )
+}
+
+/** Last session's sets, and what to lift today going by the last two sessions. */
+async function historyAndSuggestion(
+  exerciseId: string,
+  workout: Pick<Workout, 'id' | 'date' | 'startedAt'>,
+  target: RepTarget,
+): Promise<{ previous: WorkoutSet[]; suggestion: Suggestion | null }> {
+  const [recent, exercise, settings] = await Promise.all([lastSessionsFor(exerciseId, workout, 2), db.exercises.get(exerciseId), db.settings.get('app')])
+  const previous = recent[0] ?? []
+  if (!exercise || !previous.length) return { previous, suggestion: null }
+  const workouts = await db.workouts.bulkGet(recent.map((sets) => sets[0]!.workoutId))
+  const suggestion = suggestNext({
+    exercise,
+    rule: loadRuleOf(exercise),
+    target,
+    unit: settings?.weightUnit ?? 'kg',
+    today: workout.date,
+    sessions: recent.map((sets, i) => ({
+      date: sets[0]!.date,
+      target: workouts[i]?.targets[exerciseId] ?? target,
+      sets: loggedSets(sets),
+    })),
+  })
+  return { previous, suggestion }
 }
 
 /** Personal bests (total weight lifted) from everything logged before `workout`. */
@@ -74,22 +111,32 @@ export async function historyBestsFor(exerciseId: string, workout: Pick<Workout,
   return bestsOf(withTotals(sets, new Map(ex ? [[ex.id, ex]] : [])))
 }
 
-/** PREVIOUS sets and personal bests for one exercise, relative to `workout`, in one read. */
+/** PREVIOUS sets, today's suggestion and personal bests for one exercise, relative to `workout`. */
 export async function exerciseHistory(
   exerciseId: string,
-  workout: Pick<Workout, 'id' | 'date' | 'startedAt'>,
-): Promise<{ previous: WorkoutSet[]; bests: Bests }> {
-  const [previous, bests] = await Promise.all([previousSetsFor(exerciseId, workout), historyBestsFor(exerciseId, workout)])
-  return { previous, bests }
+  workout: Pick<Workout, 'id' | 'date' | 'startedAt' | 'targets'>,
+): Promise<{ previous: WorkoutSet[]; bests: Bests; suggestion: Suggestion | null }> {
+  const [history, bests] = await Promise.all([
+    historyAndSuggestion(exerciseId, workout, workout.targets[exerciseId] ?? DEFAULT_TARGET),
+    historyBestsFor(exerciseId, workout),
+  ])
+  return { ...history, bests }
 }
 
 async function plannedSetRows(
   workout: Pick<Workout, 'id' | 'date' | 'startedAt'>,
   exerciseId: string,
-  targetSets: number,
+  target: RepTarget,
 ): Promise<WorkoutSet[]> {
-  const previous = await previousSetsFor(exerciseId, workout)
-  return planSets(previous, targetSets).map((p, order) => ({
+  const { previous, suggestion } = await historyAndSuggestion(exerciseId, workout, target)
+  // Warm-ups as last time, working sets as suggested.
+  const source = suggestion
+    ? [
+        ...previous.filter((s) => s.isWarmup),
+        ...suggestion.sets.map((s, i) => ({ ...s, isWarmup: false, done: true, order: previous.length + i })),
+      ]
+    : previous
+  return planSets(source, target.sets).map((p, order) => ({
     id: uid(),
     workoutId: workout.id,
     exerciseId,
@@ -103,11 +150,11 @@ async function plannedSetRows(
 }
 
 /**
- * Starts a workout for a split day (or an empty one) with sets prefilled from last time.
+ * Starts a workout for a split day (or an empty one) with sets prefilled with today's suggestion (see suggestNext).
  * If a workout is already in progress, returns that one instead of starting a second.
  */
 export async function startWorkout(splitDayId: string | null, now = new Date()): Promise<string> {
-  return db.transaction('rw', [db.workouts, db.sets, db.splitDays, db.exercises], async () => {
+  return db.transaction('rw', [db.workouts, db.sets, db.splitDays, db.exercises, db.settings], async () => {
     const active = await getActiveWorkout()
     if (active) return active.id
 
@@ -128,7 +175,7 @@ export async function startWorkout(splitDayId: string | null, now = new Date()):
       targets: Object.fromEntries(plan.map((e) => [e.exerciseId, { sets: e.sets, repMin: e.repMin, repMax: e.repMax }])),
     }
     const sets: WorkoutSet[] = []
-    for (const e of plan) sets.push(...(await plannedSetRows(workout, e.exerciseId, e.sets)))
+    for (const e of plan) sets.push(...(await plannedSetRows(workout, e.exerciseId, e)))
     await db.workouts.add(workout)
     await db.sets.bulkAdd(sets)
     return workout.id
@@ -136,10 +183,10 @@ export async function startWorkout(splitDayId: string | null, now = new Date()):
 }
 
 export async function addExercise(workoutId: string, exerciseId: string): Promise<void> {
-  await db.transaction('rw', db.workouts, db.sets, db.exercises, async () => {
+  await db.transaction('rw', db.workouts, db.sets, db.exercises, db.settings, async () => {
     const w = await db.workouts.get(workoutId)
     if (!w || w.exerciseOrder.includes(exerciseId)) return
-    const rows = await plannedSetRows(w, exerciseId, DEFAULT_TARGET.sets)
+    const rows = await plannedSetRows(w, exerciseId, DEFAULT_TARGET)
     await db.workouts.update(workoutId, {
       exerciseOrder: [...w.exerciseOrder, exerciseId],
       targets: { ...w.targets, [exerciseId]: { ...DEFAULT_TARGET } },
@@ -153,13 +200,13 @@ export async function addExercise(workoutId: string, exerciseId: string): Promis
  * the new exercise's prefilled sets. Refused (`false`) when the new exercise is already in the session.
  */
 export async function replaceExercise(workoutId: string, oldId: string, newId: string): Promise<boolean> {
-  return db.transaction('rw', db.workouts, db.sets, db.exercises, async () => {
+  return db.transaction('rw', db.workouts, db.sets, db.exercises, db.settings, async () => {
     const w = await db.workouts.get(workoutId)
     if (!w || !w.exerciseOrder.includes(oldId) || oldId === newId) return false
     if (w.exerciseOrder.includes(newId)) return false
     const target = w.targets[oldId] ?? { ...DEFAULT_TARGET }
     await db.sets.where('workoutId').equals(workoutId).and((s) => s.exerciseId === oldId).delete()
-    await db.sets.bulkAdd(await plannedSetRows(w, newId, target.sets))
+    await db.sets.bulkAdd(await plannedSetRows(w, newId, target))
     await db.workouts.update(workoutId, {
       exerciseOrder: w.exerciseOrder.map((id) => (id === oldId ? newId : id)),
       targets: { ...omit(w.targets, oldId), [newId]: target },
@@ -175,7 +222,7 @@ export async function replaceExercise(workoutId: string, oldId: string, newId: s
  * reps; today's note moves along. Refused (`false`) when that version is already in the session.
  */
 export async function switchVariant(workoutId: string, oldId: string, newId: string): Promise<boolean> {
-  return db.transaction('rw', db.workouts, db.sets, db.exercises, async () => {
+  return db.transaction('rw', db.workouts, db.sets, db.exercises, db.settings, async () => {
     const note = (await db.workouts.get(workoutId))?.exerciseNotes[oldId]
     const done = (await db.sets.where('workoutId').equals(workoutId).toArray()).filter((s) => s.exerciseId === oldId && s.done)
     if (!(await replaceExercise(workoutId, oldId, newId))) return false
@@ -199,16 +246,17 @@ export async function switchVariant(workoutId: string, oldId: string, newId: str
 /**
  * Sets how an exercise's typed weight is counted. With `recountPast` every logged set is counted the new way (you
  * always typed it like this); otherwise earlier workouts keep the way they were counted, `workoutId` and later ones
- * use the new rule, and numbers prefilled from last time are converted so they still mean the same weight.
+ * use the new rule, and prefilled numbers are converted so they still mean the same weight.
  */
 export async function setLoadRule(exerciseId: string, rule: LoadRule, recountPast: boolean, workoutId: string): Promise<void> {
-  await db.transaction('rw', db.exercises, db.sets, db.workouts, async () => {
+  await db.transaction('rw', db.exercises, db.sets, db.workouts, db.settings, async () => {
     const ex = await db.exercises.get(exerciseId)
     if (!ex) return
     const before = loadRuleOf(ex)
     const workout = await db.workouts.get(workoutId)
     if (!workout || (sameRule(before, rule) && !recountPast)) return
-    const prefilled = new Set((await previousSetsFor(exerciseId, workout)).map((s) => s.kg))
+    const { previous, suggestion } = await historyAndSuggestion(exerciseId, workout, workout.targets[exerciseId] ?? DEFAULT_TARGET)
+    const prefilled = new Set([...previous, ...(suggestion?.sets ?? [])].map((s) => s.kg))
     await db.sets.where('exerciseId').equals(exerciseId).modify((s) => {
       if (recountPast) delete s.load
       else if (s.workoutId !== workoutId) s.load ??= before
@@ -259,6 +307,17 @@ export async function addSet(workoutId: string, exerciseId: string): Promise<voi
 
 export async function updateSet(id: string, patch: Partial<Pick<WorkoutSet, 'kg' | 'reps' | 'isWarmup' | 'done' | 'completedAt' | 'rpe'>>) {
   await db.sets.update(id, patch)
+}
+
+/** Puts `numbers` into the working sets not ticked yet (the n-th set takes the n-th, extra sets the last). */
+export async function fillSets(workoutId: string, exerciseId: string, numbers: LoggedSet[]): Promise<void> {
+  if (!numbers.length) return
+  await db.transaction('rw', db.sets, async () => {
+    const working = (await db.sets.where('workoutId').equals(workoutId).toArray())
+      .filter((s) => s.exerciseId === exerciseId && !s.isWarmup)
+      .sort((a, b) => a.order - b.order)
+    await db.sets.bulkPut(working.map((s, i) => ({ ...s, ...(numbers[i] ?? numbers[numbers.length - 1]!) })).filter((s) => !s.done))
+  })
 }
 
 export async function deleteSet(id: string) {

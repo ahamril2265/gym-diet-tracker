@@ -123,6 +123,7 @@ function LiveWorkout({ data, settings, onFinished }: { data: WorkoutData; settin
             exercise={currentEx}
             sets={setsByExercise.get(current) ?? []}
             previous={previous[current] ?? []}
+            suggestion={data.suggestions[current] ?? null}
             bests={bests[current] ?? { e1rm: 0, kgByReps: {}, count: 0 }}
             target={workout.targets[current] ?? DEFAULT_TARGET}
             unit={settings.weightUnit}
