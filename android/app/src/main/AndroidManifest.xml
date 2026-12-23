@@ -94,6 +94,21 @@
         <!-- Live workout notification buttons (+15 s / Skip rest) and the rest-over alarm. -->
         <receiver android:name=".WorkoutClockReceiver" android:exported="false" />
 
+        <!-- Home screen widget: next workout, calories and protein left. -->
+        <receiver
+            android:name=".HomeWidget"
+            android:exported="false"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/home_widget_info" />
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

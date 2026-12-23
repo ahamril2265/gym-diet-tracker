@@ -265,7 +265,7 @@ final class WorkoutClock {
         return PendingIntent.getBroadcast(c, requestCode, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
-    private static PendingIntent openApp(Context c, String route, int requestCode) {
+    static PendingIntent openApp(Context c, String route, int requestCode) {
         Intent i = new Intent(c, MainActivity.class)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
             .putExtra(EXTRA_ROUTE, route);

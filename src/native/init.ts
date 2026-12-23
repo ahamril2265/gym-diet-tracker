@@ -1,5 +1,6 @@
 import { App } from '@capacitor/app'
 import { router } from '../app/router'
+import { syncHomeWidget } from './homeWidget'
 import { listenForReminderTaps } from './reminders'
 import { safeRoute } from './routes'
 import { syncSounds } from './sounds'
@@ -11,6 +12,7 @@ import { WorkoutClock } from './workoutClockPlugin'
 export function startNativeApp() {
   syncSounds()
   syncSystemBars()
+  syncHomeWidget()
   startWorkoutClock()
   listenForReminderTaps()
 

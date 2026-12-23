@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="widget_radius">20dp</dimen>
+    <string name="widget_name">Workout &amp; calories</string>
+    <string name="widget_description">Your next workout, and the calories and protein left today</string>
+    <string name="widget_empty">Open the app to set up</string>
+    <string name="widget_in_progress">Workout in progress</string>
+    <string name="widget_kcal_left">kcal left</string>
+    <string name="widget_kcal_over">kcal over</string>
+    <string name="widget_protein_left">protein left</string>
+    <string name="widget_protein_done">protein, target met</string>
+    <string name="widget_sample_label" translatable="false">Up next</string>
+    <string name="widget_sample_title" translatable="false">Push</string>
+    <string name="widget_sample_kcal" translatable="false">860</string>
+    <string name="widget_sample_protein" translatable="false">45 g</string>
+</resources>

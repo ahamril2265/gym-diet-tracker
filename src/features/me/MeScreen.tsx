@@ -1,4 +1,4 @@
-import { Bell, ChevronRight, DatabaseBackup, Dumbbell, Info, KeyRound, Leaf, Palette, ShieldCheck, Target, Trophy, UserRound, Volume2, Watch, type LucideIcon } from 'lucide-react'
+import { Bell, ChevronRight, DatabaseBackup, Dumbbell, Info, KeyRound, LayoutGrid, Leaf, Palette, ShieldCheck, Target, Trophy, UserRound, Volume2, Watch, type LucideIcon } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { cx } from '../../components/cx'
@@ -82,7 +82,10 @@ export default function MeScreen() {
         <MeRow to="/me/reminders" icon={Bell} title="Reminders" summary={remindersOn ? `${remindersOn} on` : 'All off'} />
         <MeRow to="/me/sounds" icon={Volume2} title="Sounds" summary={`Rest timer: ${soundLabel(settings.sounds.rest)}${settings.sounds.restVibrate ? ' + vibration' : ''}`} />
         {isNativeApp() && (
-          <MeRow to="/me/watch" icon={Watch} title="Watch & health data" summary={settings.watchLinked ? 'Linked to Health Connect' : 'Not linked'} />
+          <>
+            <MeRow to="/me/widget" icon={LayoutGrid} title="Home screen widget" summary="Next workout, calories and protein left" />
+            <MeRow to="/me/watch" icon={Watch} title="Watch & health data" summary={settings.watchLinked ? 'Linked to Health Connect' : 'Not linked'} />
+          </>
         )}
         <MeRow
           to="/me/data"
