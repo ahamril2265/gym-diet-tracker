@@ -13,6 +13,7 @@ import { addDays, fromISODate, toISODate } from '../../lib/date'
 import { formatSet, formatShortDate } from '../../lib/format'
 import { round, weightFromKg } from '../../lib/units'
 import { AchievementsCard } from '../achievements/AchievementsCard'
+import { RecapLinkCard } from '../recap/RecapCards'
 import { ConsistencyHeatmap } from './ConsistencyHeatmap'
 import { E1rmChart } from './E1rmChart'
 import { MuscleSets } from './MuscleSets'
@@ -26,6 +27,7 @@ export default function ProgressScreen() {
   return (
     <div className="flex flex-col gap-4">
       <ScreenHeader eyebrow="Progress" title={view === 'nutrition' ? 'Nutrition' : 'Strength'} />
+      <RecapLinkCard />
       <AchievementsCard />
       <ProgressTabs current={view} />
       {view === 'nutrition' ? <NutritionSection /> : <StrengthSection />}

@@ -1,13 +1,8 @@
 import type { Badge } from '../../lib/calc/achievements'
 import { fromISODate } from '../../lib/date'
-import { APP_NAME } from '../../lib/appInfo'
+import { CARD_W as W, DISPLAY, finishCard, hexA, SANS, spaced, startCard, wrap } from '../../lib/cardCanvas'
 import { colors } from '../../theme/colors'
 import { tierName } from './meta'
-
-const W = 1080
-const H = 1350
-const DISPLAY = '"Big Shoulders Display", Impact, sans-serif'
-const SANS = '"Manrope Variable", Manrope, system-ui, sans-serif'
 
 /** Ring colour per tier (index 0 = one-off badges), matching the in-app medals. */
 const TIER_HEX = [colors.flame, colors.bronze, colors.silver, colors.accent, colors.platinum]
@@ -17,26 +12,10 @@ const TIER_HEX = [colors.flame, colors.bronze, colors.silver, colors.accent, col
  * the date and, if given, your name. `iconSvg` is the badge's icon as SVG markup.
  */
 export async function renderShareCard(badge: Badge, iconSvg: string, name: string): Promise<Blob> {
-  await Promise.all([document.fonts.load(`800 100px ${DISPLAY}`), document.fonts.load(`700 40px ${SANS}`)]).catch(() => undefined)
-
-  const canvas = document.createElement('canvas')
-  canvas.width = W
-  canvas.height = H
-  const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('Canvas not available')
   const tone = TIER_HEX[badge.tier] ?? colors.flame
+  const card = await startCard(tone, 470)
+  const { ctx } = card
 
-  // Background with a glow behind the medal.
-  ctx.fillStyle = colors.bg
-  ctx.fillRect(0, 0, W, H)
-  const glow = ctx.createRadialGradient(W / 2, 470, 40, W / 2, 470, 560)
-  glow.addColorStop(0, hexA(tone, 0.28))
-  glow.addColorStop(1, hexA(tone, 0))
-  ctx.fillStyle = glow
-  ctx.fillRect(0, 0, W, H)
-
-  ctx.textAlign = 'center'
-  ctx.textBaseline = 'alphabetic'
   spaced(ctx, 0.14)
   ctx.fillStyle = colors.muted
   ctx.font = `800 34px ${SANS}`
@@ -86,44 +65,7 @@ export async function renderShareCard(badge: Badge, iconSvg: string, name: strin
   ctx.font = `700 34px ${SANS}`
   ctx.fillText([name.trim(), when].filter(Boolean).join(' · '), W / 2, Math.max(y + 30, 1150))
 
-  // Footer: app name over a flame band.
-  const band = ctx.createLinearGradient(0, H - 90, W, H)
-  band.addColorStop(0, colors['flame-deep'])
-  band.addColorStop(0.5, colors.ember)
-  band.addColorStop(1, colors.accent)
-  ctx.fillStyle = band
-  ctx.fillRect(0, H - 18, W, 18)
-  spaced(ctx, 0.06)
-  ctx.fillStyle = colors.accent
-  ctx.font = `800 52px ${DISPLAY}`
-  ctx.fillText(APP_NAME.toUpperCase(), W / 2, H - 60)
-
-  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Could not create the image'))), 'image/png'))
-}
-
-/** `#RRGGBB` → `rgba()` with alpha. */
-function hexA(hex: string, a: number): string {
-  const n = parseInt(hex.slice(1), 16)
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`
-}
-
-/** Letter spacing in em, where the canvas supports it (Chrome / Android WebView 99+). */
-function spaced(ctx: CanvasRenderingContext2D, em: number) {
-  if ('letterSpacing' in ctx) (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = `${em}em`
-}
-
-function wrap(ctx: CanvasRenderingContext2D, text: string, max: number): string[] {
-  const lines: string[] = []
-  let line = ''
-  for (const word of text.split(/\s+/)) {
-    const next = line ? `${line} ${word}` : word
-    if (line && ctx.measureText(next).width > max) {
-      lines.push(line)
-      line = word
-    } else line = next
-  }
-  if (line) lines.push(line)
-  return lines
+  return finishCard(card)
 }
 
 /** Loads an icon's SVG markup as an image, stroked in `color`. */

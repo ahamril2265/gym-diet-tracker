@@ -1,5 +1,5 @@
-import type { WeightUnit } from '../db/types'
-import { WEEKDAY_SHORT } from './date'
+import type { ISODate, WeightUnit } from '../db/types'
+import { addDays, fromISODate, WEEKDAY_SHORT } from './date'
 import { round, weightFromKg } from './units'
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -51,6 +51,13 @@ const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Se
 /** "Sat 26 Sep" (fixed format; some locales print "Sept"). */
 export function formatShortDate(d: Date): string {
   return `${WEEKDAY_SHORT[d.getDay()]} ${d.getDate()} ${MONTH_SHORT[d.getMonth()]}`
+}
+
+/** The week from a Monday: "14–20 Dec" or "28 Dec – 3 Jan". */
+export function formatWeekRange(monday: ISODate): string {
+  const a = fromISODate(monday)
+  const b = fromISODate(addDays(monday, 6))
+  return a.getMonth() === b.getMonth() ? `${a.getDate()}–${formatDayMonth(b)}` : `${formatDayMonth(a)} – ${formatDayMonth(b)}`
 }
 
 /** "26 Sep" (for chart axes). */

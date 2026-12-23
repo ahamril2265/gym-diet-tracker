@@ -81,6 +81,11 @@ export function PrivacyNotice() {
           phone only when you tap Share, and go only to the app you pick.
         </li>
         <li>
+          <strong>Weekly recap pictures you share</strong> show your name and that week’s workouts, records, streak
+          and protein days. Your body weight is left out unless you switch it on for that picture. They’re made and
+          shared the same way.
+        </li>
+        <li>
           <strong>Backups and spreadsheets you export</strong> go only where you choose to save or share them. Backups
           never include your API key.
         </li>

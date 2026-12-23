@@ -47,7 +47,7 @@ public class ShareImagePlugin extends Plugin {
             Context c = getContext();
             File dir = clear(c);
             if (!dir.exists() && !dir.mkdirs()) throw new IllegalStateException("Can't create share folder");
-            File file = new File(dir, "achievement.png");
+            File file = new File(dir, "gym-diet-tracker.png");
             try (FileOutputStream out = new FileOutputStream(file)) {
                 out.write(bytes);
             }
