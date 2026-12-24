@@ -11,6 +11,7 @@ import { startingTarget } from '../../db/workouts'
 import { useActiveSplit, useActiveWorkout, useExerciseMap, useSettings, type ActiveSplit } from '../../hooks/useAppData'
 import { estimateSessionMinutes, plannedFor } from '../../lib/calc/workoutTime'
 import { WEEK_ORDER, WEEKDAY_SHORT } from '../../lib/date'
+import { countOf } from '../../lib/format'
 import { ExercisePickerSheet } from '../exercises/ExercisePickerSheet'
 import { useStartWorkout } from '../workout/useStartWorkout'
 import { ExercisePlanList } from './ExercisePlanList'
@@ -127,7 +128,7 @@ function Builder({
           </h2>
           {items.length > 0 && (
             <span className="num text-[13px] font-bold text-muted">
-              {items.length} lifts · ~{minutes} min
+              {countOf(items.length, 'exercise')} · ~{minutes} min
             </span>
           )}
         </div>

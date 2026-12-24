@@ -14,6 +14,7 @@ import { useActiveSplit, useActiveWorkout, useExerciseMap, useSettings } from '.
 import { rotationLabel } from '../../lib/calc/rotation'
 import { estimateSessionMinutes, plannedFor } from '../../lib/calc/workoutTime'
 import { WEEK_ORDER, WEEKDAY_SHORT } from '../../lib/date'
+import { countOf } from '../../lib/format'
 import { CardioSheet } from '../cardio/CardioSheet'
 import { ResumeCard } from '../workout/ResumeCard'
 import { useStartWorkout } from '../workout/useStartWorkout'
@@ -195,7 +196,7 @@ function DayCard({
         </div>
         <p className="truncate text-[13px] font-bold text-muted">{muscles.join(' · ') || 'No exercises yet'}</p>
         <p className="num text-[13px] font-semibold text-faint">
-          {list.length} lifts{minutes ? ` · ~${minutes} min` : ''}
+          {countOf(list.length, 'exercise')}{minutes ? ` · ~${minutes} min` : ''}
           {weekdays.length ? ` · ${weekdays.map((d) => WEEKDAY_SHORT[d]).join(', ')}` : ''}
         </p>
       </div>

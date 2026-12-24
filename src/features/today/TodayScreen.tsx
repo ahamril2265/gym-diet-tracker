@@ -23,6 +23,7 @@ import { rotationLabel, type RotationPlan } from '../../lib/calc/rotation'
 import { planForDate } from '../../lib/calc/schedule'
 import { estimateSessionMinutes, plannedFor } from '../../lib/calc/workoutTime'
 import { formatHeaderDate, toISODate, WEEKDAY_SHORT } from '../../lib/date'
+import { countOf } from '../../lib/format'
 import { GOAL_LABEL } from '../me/profileDraft'
 import { ActivityTiles } from '../cardio/ActivityTiles'
 import { TargetSuggestionLink } from '../me/TargetCheckCard'
@@ -266,7 +267,7 @@ function PlannedSession({
         <>
           <p className="mt-1 text-[14px] font-bold">{muscles.join(' · ')}</p>
           <p className="num mt-0.5 text-[14px] font-semibold">
-            {dayExercises.length} lifts · ~{minutes} min
+            {countOf(dayExercises.length, 'exercise')} · ~{minutes} min
           </p>
         </>
       )}

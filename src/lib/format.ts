@@ -65,3 +65,6 @@ export function formatWeekRange(monday: ISODate): string {
 export function formatDayMonth(d: Date): string {
   return `${d.getDate()} ${MONTH_SHORT[d.getMonth()]}`
 }
+
+/** "1 exercise", "4 exercises". */
+export const countOf = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`

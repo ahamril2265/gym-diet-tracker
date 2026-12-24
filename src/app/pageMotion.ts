@@ -1,6 +1,6 @@
 import type { createBrowserRouter } from 'react-router'
 import { PROGRESS_TABS } from '../features/progress/tabs'
-import { canAnimate, quietViewTransitions, setMotion, type Motion } from '../lib/viewTransition'
+import { canAnimate, prepareViewTransitions, setMotion, type Motion } from '../lib/viewTransition'
 
 type Router = ReturnType<typeof createBrowserRouter>
 type Place = { pathname: string; search: string }
@@ -35,7 +35,7 @@ export function pageMotion(from: Place, to: Place, back: boolean): Motion {
 
 /** Makes every page change flow in its direction. Going back is animated by the router if going there was. */
 export function withPageMotion(router: Router): Router {
-  quietViewTransitions()
+  prepareViewTransitions()
   let at: Place = router.state.location
   router.subscribe((state) => {
     if (state.location === at) return
