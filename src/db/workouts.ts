@@ -8,6 +8,7 @@ import { toISODate } from '../lib/date'
 import { uid } from '../lib/id'
 import { IMPORT_ID } from '../lib/workoutImport'
 import { db } from './db'
+import { countRotation, PLAN_TABLES, uncountRotation } from './plan'
 import type { ISODate, LoadRule, Workout, WorkoutSet } from './types'
 
 export const DEFAULT_TARGET = { sets: 3, repMin: 8, repMax: 12 } as const
@@ -388,7 +389,7 @@ export async function setExerciseNote(workoutId: string, exerciseId: string, not
 
 /** Saves the session: drops unticked sets and exercises with nothing logged, stamps the end time. */
 export async function finishWorkout(workoutId: string, now = Date.now()): Promise<void> {
-  await db.transaction('rw', db.workouts, db.sets, async () => {
+  await db.transaction('rw', [db.workouts, db.sets, ...PLAN_TABLES], async () => {
     const w = await db.workouts.get(workoutId)
     if (!w || w.endedAt !== null) return
     const sets = await db.sets.where('workoutId').equals(workoutId).toArray()
@@ -398,13 +399,15 @@ export async function finishWorkout(workoutId: string, now = Date.now()): Promis
       endedAt: now,
       exerciseOrder: w.exerciseOrder.filter((id) => logged.has(id)),
     })
+    await countRotation(w, now)
   })
 }
 
 /** Removes a workout and all its sets (discarding an in-progress one, or deleting from history). */
 export async function deleteWorkout(workoutId: string): Promise<void> {
-  await db.transaction('rw', db.workouts, db.sets, async () => {
+  await db.transaction('rw', [db.workouts, db.sets, ...PLAN_TABLES], async () => {
     await db.sets.where('workoutId').equals(workoutId).delete()
     await db.workouts.delete(workoutId)
+    await uncountRotation(workoutId)
   })
 }

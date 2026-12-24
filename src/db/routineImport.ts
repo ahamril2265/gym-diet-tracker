@@ -1,5 +1,6 @@
 import { uid } from '../lib/id'
 import { db } from './db'
+import { lineUp } from './plan'
 import { replaceActive } from './splits'
 import type { Equipment, Muscle, PlanMode, Split, SplitDay } from './types'
 
@@ -12,15 +13,18 @@ export type ResolvedExercise = { sets: number; repMin: number; repMax: number } 
 export interface ResolvedPlan {
   name: string
   mode: PlanMode
+  /** Rotation plans: how many rotations; `null` = no limit. */
+  rotations?: number | null
   routines: { name: string; weekdays: number[]; exercises: ResolvedExercise[] }[]
 }
 
 /**
  * Saves an imported plan. `replace` makes it your whole plan (like a template; past workouts are kept).
  * `add` puts its routines after your current ones and keeps your plan type; weekdays are only used when your
- * plan is by weekday, and then replace whatever was on those days.
+ * plan is by weekday, and then replace whatever was on those days. `next` lines a rotation up after your current
+ * one; `currentRotations` then sets how long the current one goes on.
  */
-export async function importPlan(plan: ResolvedPlan, how: 'replace' | 'add'): Promise<void> {
+export async function importPlan(plan: ResolvedPlan, how: 'replace' | 'add' | 'next', currentRotations?: number): Promise<void> {
   // Custom exercises first: one per name, reusing a custom exercise you already have with that name.
   const created = new Map<string, string>()
   await db.transaction('rw', db.exercises, async () => {
@@ -62,11 +66,13 @@ export async function importPlan(plan: ResolvedPlan, how: 'replace' | 'add'): Pr
     return next
   }
 
-  if (how === 'replace') {
+  if (how !== 'add') {
     const id = uid()
     const days = toDays(id, 0)
     const schedule = plan.mode === 'week' ? withWeekdays(Array(7).fill(null), days) : Array(7).fill(null)
-    await replaceActive({ id, name: plan.name, schedule, mode: plan.mode, createdAt: Date.now() }, days)
+    const split: Split = { id, name: plan.name, schedule, mode: plan.mode, rotations: plan.rotations ?? null, createdAt: Date.now() }
+    if (how === 'next') await lineUp(split, days, currentRotations)
+    else await replaceActive(split, days)
     return
   }
 

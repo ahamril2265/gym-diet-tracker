@@ -24,6 +24,27 @@ describe('buildImportPrompt', () => {
   })
 })
 
+describe('number of rotations', () => {
+  const rotations = (over: object) => {
+    const r = parseRoutineImport(reply(plan(over)), SEED_EXERCISES)
+    return r.ok ? [r.plan.rotations, r.plan.warnings.length] : r.errors
+  }
+  it('is optional, and wrong numbers mean no limit with a note', () => {
+    expect(rotations({ rotations: 4 })).toEqual([4, 0])
+    expect(rotations({ rotations: '6' })).toEqual([6, 0])
+    expect(rotations({})).toEqual([null, 0])
+    expect(rotations({ rotations: null })).toEqual([null, 0])
+    expect(rotations({ rotations: 'no limit' })).toEqual([null, 0])
+    expect(rotations({ rotations: 0 })).toEqual([null, 1])
+    expect(rotations({ rotations: 2.5 })).toEqual([null, 1])
+    expect(rotations({ rotations: 400 })).toEqual([null, 1])
+  })
+
+  it('is left out for weekday plans', () => {
+    expect(rotations({ planType: 'weekdays', rotations: 4 })).toEqual([null, 0])
+  })
+})
+
 describe('extractJson', () => {
   it('finds JSON in a code block, or bare, and tolerates smart quotes and trailing commas', () => {
     expect(extractJson(reply({ a: 1 }))).toEqual({ a: 1 })

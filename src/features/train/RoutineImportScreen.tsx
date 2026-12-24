@@ -13,6 +13,7 @@ import { WEEK_ORDER, WEEKDAY_SHORT } from '../../lib/date'
 import { buildImportPrompt, parseRoutineImport, type ImportedExercise, type ImportedPlan } from '../../lib/routineImport'
 import { isNativeApp } from '../../native/platform'
 import { ExercisePickerSheet } from '../exercises/ExercisePickerSheet'
+import { AfterCurrentPlan, RotationCount } from './RotationCount'
 
 /** How an exercise that isn't in the library gets resolved: added as a custom exercise, or swapped. */
 type Fix = { kind: 'create'; muscle: Muscle | ''; equipment: Equipment | '' } | { kind: 'swap'; exerciseId: string }
@@ -31,6 +32,7 @@ export default function RoutineImportScreen() {
   const [reply, setReply] = useState('')
   const [errors, setErrors] = useState<string[]>([])
   const [plan, setPlan] = useState<ImportedPlan | null>(null)
+  const [rotations, setRotations] = useState<number | null>(null)
   const [fixes, setFixes] = useState<Record<string, Fix>>({})
   const [swapFor, setSwapFor] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -70,6 +72,7 @@ export default function RoutineImportScreen() {
     }
     setErrors([])
     setPlan(r.plan)
+    setRotations(r.plan.rotations)
     const initial: Record<string, Fix> = {}
     r.plan.routines.forEach((rt, ri) =>
       rt.exercises.forEach((e, ei) => {
@@ -86,6 +89,7 @@ export default function RoutineImportScreen() {
     return {
       name: plan.name,
       mode: plan.mode,
+      rotations: plan.mode === 'rotation' ? rotations : null,
       routines: plan.routines.map((r, ri) => ({
         name: r.name,
         weekdays: r.weekdays,
@@ -100,13 +104,13 @@ export default function RoutineImportScreen() {
     }
   }
 
-  const save = async (how: 'replace' | 'add') => {
+  const save = async (how: 'replace' | 'add' | 'next', currentRotations?: number) => {
     const p = resolved()
     if (!p) return
     if (how === 'replace' && active && !window.confirm(`Replace “${active.split.name}” with “${p.name}”? Your workout history is kept.`)) return
     setSaving(true)
     try {
-      await importPlan(p, how)
+      await importPlan(p, how, currentRotations)
       navigate('/train', { replace: true })
     } finally {
       setSaving(false)
@@ -238,17 +242,27 @@ export default function RoutineImportScreen() {
             </p>
           )}
 
+          {plan.mode === 'rotation' && (
+            <div className="card p-4">
+              <RotationCount value={rotations} onChange={setRotations} />
+            </div>
+          )}
+
           <div className="flex flex-col gap-2">
             <Button block disabled={saving || unresolved > 0} icon={<Replace size={18} aria-hidden="true" />} onClick={() => void save('replace')}>
               {active ? 'Replace my plan' : 'Use this plan'}
             </Button>
+            {active && plan.mode === 'rotation' && (
+              <AfterCurrentPlan active={active} disabled={saving || unresolved > 0} onLineUp={(first) => void save('next', first)} />
+            )}
             {active && (
               <Button variant="surface" block disabled={saving || unresolved > 0} icon={<SquarePlus size={18} aria-hidden="true" />} onClick={() => void save('add')}>
                 Add to my routines
               </Button>
             )}
             <p className="text-[12px] text-faint">
-              Replace works like picking a template; your workout history is kept. Add puts these routines after yours and keeps your plan type
+              Replace works like picking a template; your workout history is kept. After my current plan starts it by itself once that one is
+              done. Add puts these routines after yours and keeps your plan type
               {active?.split.mode === 'rotation' ? '' : ' (weekdays given here replace whatever is on those days)'}.
             </p>
           </div>

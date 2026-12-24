@@ -47,6 +47,15 @@ describe('importPlan', () => {
     expect(split.schedule).toEqual([null, days[0]!.id, days[1]!.id, null, days[0]!.id, days[1]!.id, null])
   })
 
+  it('next: waits until the current rotation plan is done', async () => {
+    await importPlan({ ...plan, name: 'First', rotations: null }, 'replace')
+    await importPlan({ ...plan, name: 'Second', rotations: 6 }, 'next', 3)
+    expect((await active()).split).toMatchObject({ name: 'First', rotations: 3 })
+    const [id] = (await db.settings.get('app'))!.plans.queue
+    expect(await db.splits.get(id!)).toMatchObject({ name: 'Second', mode: 'rotation', rotations: 6 })
+    expect(await db.splitDays.where('splitId').equals(id!).count()).toBe(2)
+  })
+
   it('add: appends routines after yours, keeps your plan type, and reuses an existing custom exercise', async () => {
     await applyTemplate(SPLIT_TEMPLATES[0]!)
     await importPlan(plan, 'replace')

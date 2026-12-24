@@ -30,4 +30,5 @@ export const DEFAULT_SETTINGS: Settings = {
   sounds: DEFAULT_SOUNDS,
   theme: DEFAULT_THEME,
   plates: DEFAULT_PLATES,
+  plans: { queue: [], repeat: false, change: null, past: [] },
 }

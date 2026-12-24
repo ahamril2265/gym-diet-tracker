@@ -10,10 +10,12 @@ import { db } from '../../db/db'
 import { MUSCLE_LABEL } from '../../db/seed/exercises'
 import type { Exercise, Settings, SplitDay } from '../../db/types'
 import { useActiveSplit, useActiveWorkout, useExerciseMap, useSettings } from '../../hooks/useAppData'
+import { rotationLabel } from '../../lib/calc/rotation'
 import { estimateSessionMinutes } from '../../lib/calc/workoutTime'
 import { WEEK_ORDER, WEEKDAY_SHORT } from '../../lib/date'
 import { ResumeCard } from '../workout/ResumeCard'
 import { useStartWorkout } from '../workout/useStartWorkout'
+import { usePlanLine } from './usePlanLine'
 import { useRotationPlan } from './useRotationPlan'
 import { HistoryList, historyRows, type HistoryRow } from './WorkoutHistory'
 
@@ -37,6 +39,7 @@ export default function TrainScreen() {
   const history = useHistory()
   const { start, starting } = useStartWorkout()
   const rotation = useRotationPlan(split)
+  const nextPlan = usePlanLine()?.queue[0]?.split
 
   if (split === undefined || workout === undefined || !exercises || !settings || !history || rotation === undefined) return <ScreenSkeleton />
 
@@ -66,9 +69,12 @@ export default function TrainScreen() {
               Routines
             </h2>
             {split && (
-              <p className="truncate text-[14px] font-bold text-muted">
-                {split.split.name}
-                {rotation ? ' · in rotation' : ''}
+              <p className="truncate text-[14px] font-bold text-muted">{split.split.name}</p>
+            )}
+            {split && rotation && (
+              <p className="num text-[13px] font-semibold text-accent">
+                {rotationLabel(split.split) ?? 'In rotation, no limit'}
+                {nextPlan && split.split.rotations ? <span className="text-muted"> · then {nextPlan.name}</span> : null}
               </p>
             )}
           </div>

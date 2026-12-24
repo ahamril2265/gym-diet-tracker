@@ -1,13 +1,15 @@
 import { ArrowDown, ArrowUp, Check, ChevronLeft, Plus, Sparkles, Trash } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate, useSearchParams } from 'react-router'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { Button, ButtonLink, IconButton } from '../../components/Button'
 import { Field } from '../../components/Field'
 import { Segmented } from '../../components/Segmented'
 import { Select } from '../../components/Select'
 import { ScreenSkeleton } from '../../components/Skeleton'
+import { db } from '../../db/db'
 import { SPLIT_TEMPLATES, type SplitTemplate } from '../../db/seed/splitTemplates'
-import { applyTemplate, createBlankSplit, saveSplit } from '../../db/splits'
+import { saveSplit } from '../../db/splits'
 import type { Exercise, Split, SplitDay } from '../../db/types'
 import { DEFAULT_TARGET } from '../../db/workouts'
 import { useActiveSplit, useExerciseMap, type ActiveSplit } from '../../hooks/useAppData'
@@ -15,15 +17,31 @@ import { uid } from '../../lib/id'
 import { WEEK_ORDER, WEEKDAY_SHORT } from '../../lib/date'
 import { ExercisePickerSheet } from '../exercises/ExercisePickerSheet'
 import { ExercisePlanList } from './ExercisePlanList'
+import { LinedUpActions, NextPlans, PlanLength } from './PlanLength'
+import { PlanSheet } from './PlanSheet'
+import { usePlanLine } from './usePlanLine'
 
 const WEEKDAY_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const
 
+/** A plan lined up after the current one, for `?plan=`: `undefined` while loading, `null` if it isn't in line. */
+function useLinedUpPlan(id: string | null): ActiveSplit | null | undefined {
+  return useLiveQuery(async () => {
+    if (!id || !(await db.settings.get('app'))?.plans.queue.includes(id)) return null
+    const split = await db.splits.get(id)
+    return split ? { split, days: await db.splitDays.where('splitId').equals(id).sortBy('order') } : null
+  }, [id])
+}
+
+/** Edits the current plan, or with `?plan=` one lined up after it. */
 export default function SplitEditorScreen() {
   const navigate = useNavigate()
+  const [params] = useSearchParams()
   const active = useActiveSplit()
+  const linedUp = useLinedUpPlan(params.get('plan'))
   const exercises = useExerciseMap()
 
-  if (active === undefined || !exercises) return <ScreenSkeleton />
+  if (active === undefined || linedUp === undefined || !exercises) return <ScreenSkeleton />
+  const plan = linedUp ?? active
 
   return (
     <div className="flex flex-col gap-5">
@@ -32,11 +50,11 @@ export default function SplitEditorScreen() {
           <ChevronLeft size={24} aria-hidden="true" />
         </IconButton>
         <div className="min-w-0">
-          <p className="eyebrow">Training plan</p>
-          <h1 className="h-display text-[34px]">{active ? 'Edit plan' : 'Set up plan'}</h1>
+          <p className="eyebrow">{linedUp ? `After ${active?.split.name ?? 'this plan'}` : 'Training plan'}</p>
+          <h1 className="h-display text-[34px]">{plan ? 'Edit plan' : 'Set up plan'}</h1>
         </div>
       </header>
-      {active ? <Editor key={active.split.id} initial={active} exercises={exercises} /> : <TemplatePicker />}
+      {plan ? <Editor key={plan.split.id} plan={plan} linedUp={linedUp !== null} exercises={exercises} /> : <TemplatePicker />}
     </div>
   )
 }
@@ -69,9 +87,11 @@ function useAutoSave<T>(value: T, save: (v: T) => Promise<void>, delay = 500) {
 
 const persist = ({ split, days }: { split: Split; days: SplitDay[] }) => saveSplit(split, days)
 
-function Editor({ initial, exercises }: { initial: ActiveSplit; exercises: Map<string, Exercise> }) {
-  const [split, setSplit] = useState<Split>(initial.split)
-  const [days, setDays] = useState<SplitDay[]>(initial.days)
+function Editor({ plan, linedUp, exercises }: { plan: ActiveSplit; linedUp: boolean; exercises: Map<string, Exercise> }) {
+  // Edited here and saved as you go. The rotation count isn't: it's read from `plan`, which stays up to date.
+  const [split, setSplit] = useState<Split>(plan.split)
+  const [days, setDays] = useState<SplitDay[]>(plan.days)
+  const line = usePlanLine()
   const [pickerFor, setPickerFor] = useState<string | null>(null)
   const value = useMemo(() => ({ split, days }), [split, days])
   const status = useAutoSave(value, persist)
@@ -98,6 +118,7 @@ function Editor({ initial, exercises }: { initial: ActiveSplit; exercises: Map<s
     })
 
   const rotation = split.mode === 'rotation'
+  const current = { ...plan.split, name: split.name, mode: split.mode }
   const pickerDay = days.find((d) => d.id === pickerFor)
 
   return (
@@ -123,26 +144,34 @@ function Editor({ initial, exercises }: { initial: ActiveSplit; exercises: Map<s
         )}
       </Field>
 
-      <section className="card flex flex-col gap-3 p-4" aria-labelledby="mode-h">
-        <h2 id="mode-h" className="h-display text-[24px]">
-          Plan by
-        </h2>
-        <Segmented
-          legend="Plan by"
-          hideLegend
-          options={[
-            { value: 'week', label: 'Weekdays' },
-            { value: 'rotation', label: 'Rotation' },
-          ]}
-          value={rotation ? 'rotation' : 'week'}
-          onChange={(mode) => setSplit((s) => ({ ...s, mode }))}
-        />
-        <p className="text-[13px] text-muted">
-          {rotation
-            ? 'Do your days in order whenever you train. Miss a day and the same day waits for you; nothing is skipped.'
-            : 'Each weekday has a set day or rest. Switching to Rotation keeps this week for later.'}
-        </p>
-      </section>
+      {linedUp && <LinedUpActions split={current} />}
+
+      {!linedUp && (
+        <section className="card flex flex-col gap-3 p-4" aria-labelledby="mode-h">
+          <h2 id="mode-h" className="h-display text-[24px]">
+            Plan by
+          </h2>
+          <Segmented
+            legend="Plan by"
+            hideLegend
+            options={[
+              { value: 'week', label: 'Weekdays' },
+              { value: 'rotation', label: 'Rotation' },
+            ]}
+            value={rotation ? 'rotation' : 'week'}
+            onChange={(mode) => setSplit((s) => ({ ...s, mode }))}
+          />
+          <p className="text-[13px] text-muted">
+            {rotation
+              ? 'Do your days in order whenever you train. Miss a day and the same day waits for you; nothing is skipped.'
+              : 'Each weekday has a set day or rest. Switching to Rotation keeps this week for later.'}
+          </p>
+        </section>
+      )}
+
+      {rotation && <PlanLength split={current} />}
+
+      {!linedUp && line && <NextPlans current={current} line={line} />}
 
       {rotation ? (
         <section className="card flex flex-col gap-1 p-4" aria-labelledby="order-h">
@@ -207,15 +236,7 @@ function Editor({ initial, exercises }: { initial: ActiveSplit; exercises: Map<s
         </Button>
       </section>
 
-      <section aria-labelledby="tpl-h" className="card flex flex-col gap-3 p-4">
-        <h2 id="tpl-h" className="h-display text-[24px]">
-          Start over
-        </h2>
-        <p className="text-[13px] text-muted">Replaces this split. Your workout history is kept.</p>
-        <TemplateButtons confirm />
-      </section>
-
-      <ImportLink />
+      {!linedUp && <OtherPlans active={plan} />}
 
       <ExercisePickerSheet
         open={pickerDay !== undefined}
@@ -270,18 +291,37 @@ function WeekSchedule({
   )
 }
 
-function TemplateButtons({ confirm }: { confirm?: boolean }) {
-  const ask = (msg: string) => !confirm || window.confirm(msg)
-  const use = async (t: SplitTemplate) => {
-    if (ask(`Replace your split with ${t.name}?`)) await applyTemplate(t)
-  }
+/** Edit plan: another plan instead of this one, or after it. */
+function OtherPlans({ active }: { active: ActiveSplit }) {
+  const ref = useRef<HTMLElement>(null)
+  const { hash } = useLocation()
+  // "Choose next plan" links straight here.
+  useEffect(() => {
+    if (hash === '#other-plans') ref.current?.scrollIntoView({ block: 'start' })
+  }, [hash])
+  return (
+    <>
+      <section ref={ref} aria-labelledby="tpl-h" className="card flex scroll-mt-4 flex-col gap-3 p-4">
+        <h2 id="tpl-h" className="h-display text-[24px]">
+          Other plans
+        </h2>
+        <p className="text-[13px] text-muted">Use one instead of this plan, or after it. Your workout history is kept.</p>
+        <TemplateButtons active={active} />
+      </section>
+      <ImportLink />
+    </>
+  )
+}
+
+function TemplateButtons({ active }: { active: ActiveSplit | null }) {
+  const [choice, setChoice] = useState<SplitTemplate | 'blank' | null>(null)
   return (
     <div className="flex flex-col gap-2">
       {SPLIT_TEMPLATES.map((t) => (
         <button
           key={t.id}
           type="button"
-          onClick={() => void use(t)}
+          onClick={() => setChoice(t)}
           className="flex min-h-[56px] items-center justify-between gap-3 rounded-btn border border-border bg-surface-2 px-4 py-2 text-left active:bg-border"
         >
           <span>
@@ -293,9 +333,7 @@ function TemplateButtons({ confirm }: { confirm?: boolean }) {
       ))}
       <button
         type="button"
-        onClick={() => {
-          if (ask('Replace your split with a blank one?')) void createBlankSplit()
-        }}
+        onClick={() => setChoice('blank')}
         className="flex min-h-[56px] items-center justify-between gap-3 rounded-btn border border-dashed border-border px-4 py-2 text-left active:bg-surface-2"
       >
         <span>
@@ -304,6 +342,7 @@ function TemplateButtons({ confirm }: { confirm?: boolean }) {
         </span>
         <Plus size={18} aria-hidden="true" className="shrink-0 text-faint" />
       </button>
+      <PlanSheet choice={choice} active={active} onClose={() => setChoice(null)} />
     </div>
   )
 }
@@ -312,7 +351,7 @@ function TemplatePicker() {
   return (
     <section className="flex flex-col gap-3" aria-label="Choose a starting point">
       <p className="text-[15px] text-muted">Start from a template, then tweak days, exercises, sets and reps.</p>
-      <TemplateButtons />
+      <TemplateButtons active={null} />
       <ImportLink />
     </section>
   )

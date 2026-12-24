@@ -4,6 +4,7 @@ import { Chip } from '../../../components/Chip'
 import { ScreenSkeleton } from '../../../components/Skeleton'
 import { updateSettings } from '../../../db/actions'
 import { useActiveSplit, useSettings } from '../../../hooks/useAppData'
+import { rotationLabel } from '../../../lib/calc/rotation'
 import { useRotationPlan } from '../../train/useRotationPlan'
 import { MePage } from '../MePage'
 import { SplitWeek } from '../SplitWeek'
@@ -22,7 +23,7 @@ export default function TrainingPage() {
         </h2>
         {active && rotation ? (
           <>
-            <p className="mt-1 text-[14px] font-bold text-muted">{active.split.name} · in rotation</p>
+            <p className="mt-1 text-[14px] font-bold text-muted">{active.split.name} · {rotationLabel(active.split) ?? 'in rotation'}</p>
             <ol className="mt-3 flex flex-wrap items-center gap-1.5" aria-label="Rotation order">
               {active.days.map((d, i) => (
                 <li key={d.id} className="flex items-center gap-1.5">

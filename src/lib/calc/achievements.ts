@@ -22,6 +22,8 @@ export interface AchievementInput {
   schedule: (string | null)[] | null
   /** Set when the split is a rotation: its routine ids in order (weekday `schedule` is then ignored). */
   rotation?: string[]
+  /** Routine ids of rotation plans used before, so their weeks still count. */
+  pastRotations?: string[][]
   /** Protein eaten per day with food logged. */
   foodDays: { date: ISODate; protein: number }[]
   water: { date: ISODate; ml: number }[]
@@ -249,23 +251,35 @@ function bestStreak(i: AchievementInput): Point[] {
 
 /**
  * Weeks (Monday to Sunday) where every planned workout was done. Weekday plans: every day the split plans
- * training has a workout. Rotation plans: every routine in the rotation was done that week. Needs a split.
+ * training has a workout. Rotation plans, the current one and earlier ones: every routine in the rotation was
+ * done that week.
  */
 function perfectWeeks(i: AchievementInput): Point[] {
-  if (i.rotation) return rotationWeeks(i, i.rotation)
+  // Monday → the day the week was completed.
+  const weeks = new Map<ISODate, ISODate>()
+  const add = (monday: ISODate, on: ISODate) => {
+    const known = weeks.get(monday)
+    if (!known || on < known) weeks.set(monday, on)
+  }
+  for (const rotation of [i.rotation ?? [], ...(i.pastRotations ?? [])]) for (const on of rotationWeeks(i, rotation)) add(mondayOf(on), on)
+  if (!i.rotation) for (const on of scheduledWeeks(i)) add(mondayOf(on), on)
+  return [...weeks.values()].sort().map((date, n) => ({ date, value: n + 1 }))
+}
+
+function scheduledWeeks(i: AchievementInput): ISODate[] {
   if (!i.schedule || i.schedule.every((d) => d === null)) return []
   const trained = new Set(i.workouts.map((w) => w.date))
   if (!trained.size) return []
   const first = [...trained].sort()[0]!
-  const points: Point[] = []
+  const done: ISODate[] = []
   for (let monday = mondayOf(first); monday <= i.today; monday = addDays(monday, 7)) {
     const planned = [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(monday, n)).filter((d) => i.schedule![fromISODate(d).getDay()] !== null)
-    if (planned.length && planned.every((d) => trained.has(d))) points.push({ date: planned[planned.length - 1]!, value: points.length + 1 })
+    if (planned.length && planned.every((d) => trained.has(d))) done.push(planned[planned.length - 1]!)
   }
-  return points
+  return done
 }
 
-function rotationWeeks(i: AchievementInput, rotation: string[]): Point[] {
+function rotationWeeks(i: AchievementInput, rotation: string[]): ISODate[] {
   if (!rotation.length) return []
   const byWeek = new Map<ISODate, { done: Set<string>; completedOn?: ISODate }>()
   for (const w of [...i.workouts].sort((a, b) => a.startedAt - b.startedAt)) {
@@ -275,10 +289,7 @@ function rotationWeeks(i: AchievementInput, rotation: string[]): Point[] {
     if (!week.completedOn && week.done.size === rotation.length) week.completedOn = w.date
     byWeek.set(mondayOf(w.date), week)
   }
-  return [...byWeek.values()]
-    .flatMap((w) => (w.completedOn ? [w.completedOn] : []))
-    .sort()
-    .map((date, n) => ({ date, value: n + 1 }))
+  return [...byWeek.values()].flatMap((w) => (w.completedOn ? [w.completedOn] : []))
 }
 
 function mondayOf(iso: ISODate): ISODate {

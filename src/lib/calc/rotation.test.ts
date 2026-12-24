@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SplitDay } from '../../db/types'
-import { planRotation } from './rotation'
+import { endsRotation, planRotation, rotationLabel } from './rotation'
 import { computeStreak, streakTimeline } from './streak'
 
 const day = (id: string, order: number): SplitDay => ({ id, splitId: 's', name: id, order, exercises: [] })
@@ -28,12 +28,33 @@ describe('planRotation', () => {
 
   it('reports the routine finished today', () => {
     const p = planRotation(days, [done('push', '2026-11-23')], '2026-11-23')
-    expect(p.doneToday?.id).toBe('push')
+    expect(p.doneToday?.name).toBe('push')
     expect(p.next?.id).toBe('pull')
   })
 
   it('has nothing to offer without routines', () => {
     expect(planRotation([], [done('push', '2026-11-23')], '2026-11-23')).toEqual({ next: null, doneToday: null })
+  })
+})
+
+describe('number of rotations', () => {
+  it('a rotation ends with its last routine, or when starting over without it', () => {
+    expect(endsRotation(2, 1, 3)).toBe(true)
+    expect(endsRotation(2, null, 3)).toBe(true)
+    expect(endsRotation(0, 1, 3)).toBe(true) // the last was skipped
+    expect(endsRotation(0, 2, 3)).toBe(false) // already counted with the last
+    expect(endsRotation(2, 2, 3)).toBe(false) // the last one twice
+    expect(endsRotation(1, 1, 3)).toBe(false)
+    expect(endsRotation(1, 0, 3)).toBe(false)
+    expect(endsRotation(0, 0, 1)).toBe(true) // a single routine
+  })
+
+  it('is shown only for plans with a number', () => {
+    expect(rotationLabel({ mode: 'rotation', rotations: 4, rotationsDone: 1 })).toBe('Rotation 2 of 4')
+    expect(rotationLabel({ mode: 'rotation', rotations: 4 })).toBe('Rotation 1 of 4')
+    expect(rotationLabel({ mode: 'rotation', rotations: 4, rotationsDone: 5 })).toBe('4 of 4 rotations done')
+    expect(rotationLabel({ mode: 'rotation', rotations: null, rotationsDone: 9 })).toBeNull()
+    expect(rotationLabel({ mode: 'week', rotations: 4 })).toBeNull()
   })
 })
 

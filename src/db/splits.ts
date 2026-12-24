@@ -1,5 +1,6 @@
 import { uid } from '../lib/id'
 import { db } from './db'
+import { beforeReplacing, lineUp } from './plan'
 import { instantiateTemplate, type SplitTemplate } from './seed/splitTemplates'
 import type { PlanMode, Split, SplitDay, SplitExercise } from './types'
 
@@ -7,17 +8,20 @@ import type { PlanMode, Split, SplitDay, SplitExercise } from './types'
 export async function saveSplit(split: Split, days: SplitDay[]): Promise<void> {
   await db.transaction('rw', db.splits, db.splitDays, async () => {
     // A late autosave must not resurrect a split that was just replaced by a template.
-    if (!(await db.splits.get(split.id))) return
+    const stored = await db.splits.get(split.id)
+    if (!stored) return
+    // The rotation count is kept by db/plan.ts; an open editor may hold an old one.
+    const { rotations, rotationsDone, lastCounted, since } = stored
     const keep = new Set(days.map((d) => d.id))
     const existing = await db.splitDays.where('splitId').equals(split.id).primaryKeys()
     await db.splitDays.bulkDelete(existing.filter((id) => !keep.has(id)))
     await db.splitDays.bulkPut(days.map((d, order) => ({ ...d, splitId: split.id, order })))
     // Schedule entries can only point at days that still exist.
-    await db.splits.put({ ...split, schedule: split.schedule.map((id) => (id && keep.has(id) ? id : null)) })
+    await db.splits.put({ ...split, rotations, rotationsDone, lastCounted, since, schedule: split.schedule.map((id) => (id && keep.has(id) ? id : null)) })
   })
 }
 
-/** Makes `split` (with `days`) the active split, deleting the old one. Past workouts keep their own names. */
+/** Makes `split` (with `days`) the active split, deleting the old one. Plans lined up stay. Past workouts keep their own names. */
 export async function replaceActive(split: Split, days: SplitDay[]): Promise<string> {
   await db.transaction('rw', db.splits, db.splitDays, db.settings, async () => {
     const settings = await db.settings.get('app')
@@ -25,7 +29,9 @@ export async function replaceActive(split: Split, days: SplitDay[]): Promise<str
     let mode: PlanMode | undefined
     if (oldId) {
       // A new template or blank split keeps how you chose to plan (weekdays or rotation), unless it sets its own.
-      mode = split.mode ?? (await db.splits.get(oldId))?.mode
+      const old = await db.splits.get(oldId)
+      mode = split.mode ?? old?.mode
+      await beforeReplacing(settings, old)
       await db.splitDays.where('splitId').equals(oldId).delete()
       await db.splits.delete(oldId)
     }
@@ -36,17 +42,38 @@ export async function replaceActive(split: Split, days: SplitDay[]): Promise<str
   return split.id
 }
 
-/** Replaces the active split with a fresh copy of a template. Past workouts keep their own names. */
-export async function applyTemplate(template: SplitTemplate): Promise<string> {
-  const { split, days } = instantiateTemplate(template)
-  return replaceActive(split, days)
+export interface PlanOptions {
+  /** Missing = the same as the plan it replaces. */
+  mode?: PlanMode
+  /** Rotation plans: how many rotations; `null` = no limit. */
+  rotations?: number | null
 }
 
-/** Replaces the active split with an empty one: a single day and no schedule. */
-export async function createBlankSplit(): Promise<string> {
-  const splitId = uid()
-  const day: SplitDay = { id: uid(), splitId, name: 'Day A', order: 0, exercises: [] }
-  return replaceActive({ id: splitId, name: 'My split', schedule: Array(7).fill(null), createdAt: Date.now() }, [day])
+/** Replaces the active split with a fresh copy of a template. Past workouts keep their own names. */
+export async function applyTemplate(template: SplitTemplate, options: PlanOptions = {}): Promise<string> {
+  const { split, days } = instantiateTemplate(template)
+  return replaceActive({ ...split, ...options }, days)
+}
+
+/** An empty plan: a single day and no schedule. */
+function blankPlan(): { split: Split; days: SplitDay[] } {
+  const id = uid()
+  return {
+    split: { id, name: 'My split', schedule: Array(7).fill(null), createdAt: Date.now() },
+    days: [{ id: uid(), splitId: id, name: 'Day A', order: 0, exercises: [] }],
+  }
+}
+
+/** Replaces the active split with an empty one. */
+export async function createBlankSplit(options: PlanOptions = {}): Promise<string> {
+  const { split, days } = blankPlan()
+  return replaceActive({ ...split, ...options }, days)
+}
+
+/** Lines up a template (`null` = an empty plan) after the current rotation plan. */
+export async function lineUpTemplate(template: SplitTemplate | null, rotations: number | null, currentRotations?: number) {
+  const { split, days } = template ? instantiateTemplate(template) : blankPlan()
+  return lineUp({ ...split, rotations }, days, currentRotations)
 }
 
 export interface RoutineInput {

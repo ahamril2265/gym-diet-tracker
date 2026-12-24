@@ -1,8 +1,8 @@
 import { liveQuery } from 'dexie'
 import { db } from '../db/db'
+import { readRotation } from '../db/plan'
 import type { Settings, Split, SplitDay } from '../db/types'
 import { isNativeApp } from '../native/platform'
-import { planRotation } from './calc/rotation'
 import { planForDate } from './calc/schedule'
 import { toISODate } from './date'
 import { dueReminders, nextReminderCheck, planReminders, showReminderNotification, type DueReminder, type ReminderContext, type ReminderKind } from './reminders'
@@ -66,8 +66,7 @@ async function readContext(): Promise<{ ctx: ReminderContext; reminders: Setting
   ])
   let trainingDay: string | null = null
   if (split?.mode === 'rotation') {
-    const recent = await db.workouts.orderBy('startedAt').reverse().filter((w) => w.endedAt !== null && w.splitDayId !== null).limit(50).toArray()
-    trainingDay = planRotation(days, recent, today).next?.name ?? null
+    trainingDay = (await readRotation(split, days, today)).next?.name ?? null
   } else if (split) {
     trainingDay = planForDate(split, days, new Date()).day?.name ?? null
   }

@@ -30,6 +30,7 @@ export async function loadAchievementInput(database: AppDB = db, today: ISODate 
       sets,
       schedule: split?.schedule ?? null,
       ...(rotation ? { rotation } : {}),
+      pastRotations: settings.plans.past,
       foodDays: [...protein].map(([date, p]) => ({ date, protein: p })),
       water: (await database.water.toArray()).map((w) => ({ date: w.date, ml: totalMl(w) })),
       bodyWeights: await database.bodyWeights.toArray(),

@@ -104,6 +104,19 @@ export interface Settings {
   theme: ThemePref
   /** Weight plates the gym has, in each unit. */
   plates: Record<WeightUnit, number[]>
+  plans: PlanLine
+}
+
+/** Rotation plans around the active one (db/plan.ts). */
+export interface PlanLine {
+  /** Lined up after the active plan, next first (ids of `splits`). */
+  queue: string[]
+  /** A finished plan goes to the end of the line, so the list repeats. */
+  repeat: boolean
+  /** The last change of plan, until another workout is finished. `workoutId`: the one that ended the plan, if one did. */
+  change: { workoutId: string | null; from: string; to: string } | null
+  /** Routine ids of rotation plans used before, so their full weeks still count for badges. */
+  past: string[][]
 }
 
 export type Muscle =
@@ -182,6 +195,14 @@ export interface Split {
    * another whenever you train (`schedule` is kept so switching back restores it). Missing = `week`.
    */
   mode?: PlanMode
+  /** Rotation plans: how many rotations until the next plan in line; missing or `null` = no limit. */
+  rotations?: number | null
+  /** Rotations finished so far. */
+  rotationsDone?: number
+  /** The workout that completed the last rotation. */
+  lastCounted?: string
+  /** When it took over from the plan before it. Workouts before that don't decide what's up next. */
+  since?: number
   createdAt: number
 }
 

@@ -15,6 +15,7 @@ import { volume } from '../../lib/calc/strength'
 import { fromISODate } from '../../lib/date'
 import { formatDuration, formatSet, formatShortDate, formatVolume, formatWeightValue } from '../../lib/format'
 import { NewAchievements } from '../achievements/NewAchievements'
+import { PlanNotice } from '../train/PlanNotice'
 import { SessionExercises } from './SessionExercises'
 import type { WorkoutData } from './useWorkoutData'
 
@@ -71,6 +72,8 @@ export function WorkoutSummary({ data, unit, justFinished }: { data: WorkoutData
           </p>
         )}
       </HeroCard>
+
+      <PlanNotice workoutId={workout.id} />
 
       {justFinished && <NewAchievements />}
 

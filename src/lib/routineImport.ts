@@ -1,5 +1,6 @@
 import type { Equipment, Exercise, Muscle, PlanMode } from '../db/types'
 import { extractJson, isObject } from './aiJson'
+import { MAX_ROTATIONS } from './calc/rotation'
 
 /*
  * Importing a training plan designed by an AI chat. The app hands the user a prompt (with the exact exercise
@@ -32,6 +33,7 @@ ABOUT ME (I've filled this in):
 - Equipment: [e.g. full gym / dumbbells only]
 - Injuries or things to avoid: [e.g. none]
 - Plan type: [rotation = I do the routines in order whenever I train / weekdays = fixed days]
+- How long I'll follow it (rotation only): [e.g. 4 rotations, then I'll change plan / no limit]
 
 First design the plan and explain it briefly. Then give the plan as JSON for the app, following these rules exactly:
 
@@ -41,6 +43,7 @@ First design the plan and explain it briefly. Then give the plan as JSON for the
   "format": "${IMPORT_FORMAT}",
   "planName": "Push Pull Legs",
   "planType": "rotation",
+  "rotations": 4,
   "routines": [
     {
       "name": "Push",
@@ -55,6 +58,7 @@ First design the plan and explain it briefly. Then give the plan as JSON for the
 3. "planType" is "rotation" or "weekdays".
    - rotation: list the routines in the order they should be done; leave "weekdays" empty.
    - weekdays: give each routine its days from "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun". A day can have only one routine; days without one are rest days.
+   "rotations" is for rotation plans only: how many times to go through all the routines before changing plan, a whole number from 1 to ${MAX_ROTATIONS}. Use null for no limit, and for weekday plans.
 4. Up to ${LIMITS.routines} routines. Routine names at most ${LIMITS.name} characters. 1 to ${LIMITS.exercises} exercises per routine.
 5. "sets" is a whole number from ${LIMITS.sets[0]} to ${LIMITS.sets[1]}. "repMin" and "repMax" are whole numbers from ${LIMITS.reps[0]} to ${LIMITS.reps[1]}, with repMin ≤ repMax (same value for a fixed count; seconds for timed holds).
 6. Use exercise names EXACTLY as written in this list (my app's exercise library):
@@ -86,6 +90,8 @@ export interface ImportedRoutine {
 export interface ImportedPlan {
   name: string
   mode: PlanMode
+  /** Rotations before changing plan; `null` = no limit. */
+  rotations: number | null
   routines: ImportedRoutine[]
   /** Things fixed up on the way in (shown, but don't block the import). */
   warnings: string[]
@@ -110,6 +116,13 @@ export function parseRoutineImport(text: string, library: Exercise[]): ImportRes
   const typeRaw = String(obj.planType ?? obj.mode ?? 'rotation').toLowerCase()
   const mode: PlanMode = typeRaw.startsWith('week') ? 'week' : 'rotation'
   if (!['rotation', 'weekdays', 'weekday', 'week'].includes(typeRaw)) warnings.push(`Plan type "${typeRaw}" isn't known; using rotation.`)
+
+  let rotations: number | null = null
+  if (mode === 'rotation' && obj.rotations != null && !/^\s*(no limit|none|null|)\s*$/i.test(String(obj.rotations))) {
+    const n = wholeNumber(obj.rotations)
+    if (n !== null && n >= 1 && n <= MAX_ROTATIONS) rotations = n
+    else warnings.push(`"rotations" should be a whole number from 1 to ${MAX_ROTATIONS}; using no limit.`)
+  }
 
   const routinesRaw = obj.routines
   if (!Array.isArray(routinesRaw) || routinesRaw.length === 0) return { ok: false, errors: ['No routines found ("routines" should be a list).'] }
@@ -177,7 +190,7 @@ export function parseRoutineImport(text: string, library: Exercise[]): ImportRes
 
   if (errors.length) return { ok: false, errors }
   const planName = typeof obj.planName === 'string' && obj.planName.trim() ? obj.planName.trim().slice(0, 40) : 'Imported plan'
-  return { ok: true, plan: { name: planName, mode, routines, warnings } }
+  return { ok: true, plan: { name: planName, mode, rotations, routines, warnings } }
 }
 
 function wholeNumber(v: unknown): number | null {

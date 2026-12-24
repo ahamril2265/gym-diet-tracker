@@ -1,9 +1,9 @@
 import { registerPlugin } from '@capacitor/core'
 import { liveQuery } from 'dexie'
 import { db } from '../db/db'
+import { readRotation } from '../db/plan'
 import { getActiveWorkout } from '../db/workouts'
 import { sumMacros } from '../lib/calc/nutrition'
-import { planRotation } from '../lib/calc/rotation'
 import { calcTargets } from '../lib/calc/targets'
 import { toISODate } from '../lib/date'
 import { buildWidgetData, type WidgetData } from '../lib/widget'
@@ -27,17 +27,7 @@ async function readWidgetData(): Promise<WidgetData | null> {
   if (!profile || !settings?.onboarded) return null
   const split = settings.activeSplitId ? await db.splits.get(settings.activeSplitId) : undefined
   const days = split ? await db.splitDays.where('splitId').equals(split.id).sortBy('order') : []
-  let rotation = null
-  if (split?.mode === 'rotation') {
-    const ids = new Set(days.map((d) => d.id))
-    const last = await db.workouts
-      .orderBy('startedAt')
-      .reverse()
-      .filter((w) => w.endedAt !== null && w.splitDayId !== null && ids.has(w.splitDayId))
-      .limit(1)
-      .toArray()
-    rotation = planRotation(days, last, today)
-  }
+  const rotation = split?.mode === 'rotation' ? await readRotation(split, days, today) : null
   return buildWidgetData({
     today,
     targets: settings.targetsOverride ?? calcTargets(profile),

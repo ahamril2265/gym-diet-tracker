@@ -15,6 +15,8 @@ export interface SplitTemplate {
   name: string
   blurb: string
   days: TemplateDay[]
+  /** Rotations suggested when it's used as a rotation; missing = no limit. */
+  rotations?: number
   /** Indexed by `Date#getDay()` (0 = Sunday); value is a day `key` or `null` for rest. */
   schedule: (string | null)[]
 }
@@ -361,6 +363,8 @@ function armBlock(block: 'a' | 'b' | 'c', name: string, blurb: string, days: Rec
     id: `arm-block-${block}`,
     name,
     blurb,
+    // Six routines a week: about a month.
+    rotations: 4,
     days: keys.map((key) => ({ key, name: `${ARM_DAY_NAMES[key]} ${block.toUpperCase()}`, exercises: days[key] })),
     schedule: [null, 'upper', 'lower', 'push', 'pull', 'legs', 'cond'],
   }

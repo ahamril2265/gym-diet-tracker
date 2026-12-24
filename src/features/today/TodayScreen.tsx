@@ -19,7 +19,7 @@ import {
   type ActiveSplit,
 } from '../../hooks/useAppData'
 import { sumMacros } from '../../lib/calc/nutrition'
-import type { RotationPlan } from '../../lib/calc/rotation'
+import { rotationLabel, type RotationPlan } from '../../lib/calc/rotation'
 import { planForDate } from '../../lib/calc/schedule'
 import { estimateSessionMinutes } from '../../lib/calc/workoutTime'
 import { formatHeaderDate, toISODate, WEEKDAY_SHORT } from '../../lib/date'
@@ -32,6 +32,7 @@ import { QuickTiles } from './QuickTiles'
 import { ReminderBanner } from './ReminderBanner'
 import { useLastSession, useStreak } from './useTodayData'
 import { useStartWorkout } from '../workout/useStartWorkout'
+import { PlanNotice } from '../train/PlanNotice'
 import { useRotationPlan } from '../train/useRotationPlan'
 
 function useEatenToday(): Macros | undefined {
@@ -123,6 +124,8 @@ export default function TodayScreen() {
         </div>
       </section>
 
+      {!workout && <PlanNotice />}
+
       {workout ? (
         <ResumeCard workout={workout} />
       ) : (
@@ -173,7 +176,7 @@ function SessionCard({
     return (
       <PlannedSession
         day={next}
-        eyebrow={doneToday ? 'Next time' : 'Up next'}
+        eyebrow={[doneToday ? 'Next time' : 'Up next', rotationLabel(active.split)].filter(Boolean).join(' · ')}
         doneNote={doneToday ? `${doneToday.name} done today — recover well.` : null}
         startLabel={doneToday ? `Start ${next.name} anyway` : 'Start workout'}
         exercises={exercises}
