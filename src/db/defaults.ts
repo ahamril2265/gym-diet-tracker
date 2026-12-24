@@ -31,4 +31,6 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: DEFAULT_THEME,
   plates: DEFAULT_PLATES,
   plans: { queue: [], repeat: false, change: null, past: [] },
+  cardioGoalMin: 150,
+  stepGoal: 8000,
 }

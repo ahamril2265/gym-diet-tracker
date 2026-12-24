@@ -64,7 +64,7 @@ export default function RecapScreen() {
         </>
       ) : (
         <p className="card p-5 text-[15px] text-muted">
-          Nothing logged {r.from === current ? 'yet this week' : 'this week'}. Workouts, food and weigh-ins show up here.
+          Nothing logged {r.from === current ? 'yet this week' : 'this week'}. Workouts, cardio, food and weigh-ins show up here.
         </p>
       )}
     </MePage>
@@ -143,6 +143,9 @@ function Tiles({ r, data, unit }: { r: WeekRecap; data: RecapData; unit: WeightU
         value={r.weight ? `${round(weightFromKg(r.weight.kg, unit), 1)} ${unit}` : '—'}
         hint={!r.weight ? 'no weigh-ins' : r.weight.change === null ? '7-day average' : `${signedWeight(r.weight.change, unit)} since the week before`}
       />
+      <Link to="/progress/cardio" className="col-span-2 block active:opacity-80">
+        <StatTile label="Cardio" value={`${r.cardioMinutes} / ${data.cardioGoal} min`} hint="hard minutes count double" />
+      </Link>
     </div>
   )
 }

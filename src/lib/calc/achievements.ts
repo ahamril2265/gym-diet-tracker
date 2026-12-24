@@ -18,6 +18,8 @@ export interface AchievementInput {
   /** Finished workouts only (`endedAt` set). */
   workouts: Pick<Workout, 'id' | 'date' | 'startedAt' | 'splitDayId'>[]
   sets: Pick<WorkoutSet, 'id' | 'workoutId' | 'exerciseId' | 'date' | 'order' | 'kg' | 'reps' | 'isWarmup' | 'done'>[]
+  /** Days with cardio outside a workout: they count for streaks. */
+  cardioDates?: ISODate[]
   /** Current split's week (index = `Date#getDay()`, `null` = rest), or `null` with no split. */
   schedule: (string | null)[] | null
   /** Set when the split is a rotation: its routine ids in order (weekday `schedule` is then ignored). */
@@ -240,7 +242,7 @@ function bestStreak(i: AchievementInput): Point[] {
   const rule = i.rotation ? { maxRest: ROTATION_MAX_REST } : { schedule: i.schedule }
   const points: Point[] = []
   let best = 0
-  for (const { date, streak } of streakTimeline(i.today, i.workouts.map((w) => w.date), rule)) {
+  for (const { date, streak } of streakTimeline(i.today, [...i.workouts.map((w) => w.date), ...(i.cardioDates ?? [])], rule)) {
     if (streak > best) {
       best = streak
       points.push({ date, value: best })

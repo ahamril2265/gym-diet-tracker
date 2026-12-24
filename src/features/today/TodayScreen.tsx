@@ -21,9 +21,10 @@ import {
 import { sumMacros } from '../../lib/calc/nutrition'
 import { rotationLabel, type RotationPlan } from '../../lib/calc/rotation'
 import { planForDate } from '../../lib/calc/schedule'
-import { estimateSessionMinutes } from '../../lib/calc/workoutTime'
+import { estimateSessionMinutes, plannedFor } from '../../lib/calc/workoutTime'
 import { formatHeaderDate, toISODate, WEEKDAY_SHORT } from '../../lib/date'
 import { GOAL_LABEL } from '../me/profileDraft'
+import { ActivityTiles } from '../cardio/ActivityTiles'
 import { TargetSuggestionLink } from '../me/TargetCheckCard'
 import { MondayRecapCard } from '../recap/RecapCards'
 import { ResumeCard } from '../workout/ResumeCard'
@@ -133,6 +134,8 @@ export default function TodayScreen() {
       )}
 
       <QuickTiles unit={settings.weightUnit} waterGoal={settings.waterGoalMl} />
+
+      <ActivityTiles settings={settings} />
 
       {last && <LastSessionCard last={last} unit={settings.weightUnit} />}
     </div>
@@ -245,7 +248,7 @@ function PlannedSession({
   })
   const muscles = [...new Set(dayExercises.map((e) => MUSCLE_LABEL[e.ex.muscle]))]
   const minutes = estimateSessionMinutes(
-    dayExercises.map((e) => ({ sets: e.sets, isCompound: e.ex.isCompound, withNext: e.withNext })),
+    dayExercises.map((e) => plannedFor(e, e.ex)),
     { compoundSec: settings.restCompoundSec, accessorySec: settings.restAccessorySec },
   )
 

@@ -11,8 +11,8 @@ import type { ProgressPhoto, Settings, WaterLog } from './types'
  */
 
 export const BACKUP_APP = 'gym-diet-tracker'
-/** 2: water in ml instead of glasses. Older backups are converted; older apps refuse newer ones. */
-export const BACKUP_VERSION = 2
+/** 2: water in ml instead of glasses. 3: cardio. Older backups are converted; older apps refuse newer ones. */
+export const BACKUP_VERSION = 3
 
 export const TABLES = [
   'profile',
@@ -28,6 +28,7 @@ export const TABLES = [
   'measurements',
   'photos',
   'water',
+  'cardio',
 ] as const
 export type TableName = (typeof TABLES)[number]
 
@@ -136,7 +137,7 @@ export async function restoreBackup(db: AppDB, backup: Backup, mode: 'replace' |
 
 // ---------------------------------------------------------------- CSV exports
 
-export type CsvKind = 'workouts' | 'food' | 'weight' | 'measurements'
+export type CsvKind = 'workouts' | 'cardio' | 'food' | 'weight' | 'measurements'
 
 export async function exportCsv(db: AppDB, kind: CsvKind): Promise<string> {
   if (kind === 'workouts') {
@@ -156,8 +157,14 @@ export async function exportCsv(db: AppDB, kind: CsvKind): Promise<string> {
         s.reps,
         s.rpe,
         s.kg === null ? null : totalKg(s.kg, s.load ?? loadRuleOf(ex.get(s.exerciseId))),
+        s.km,
+        s.incline,
       ])
-    return toCsv(['date', 'workout', 'exercise', 'set', 'warmup', 'kg', 'reps', 'rpe', 'total_kg'], rows)
+    return toCsv(['date', 'workout', 'exercise', 'set', 'warmup', 'kg', 'reps', 'rpe', 'total_kg', 'km', 'incline_pct'], rows)
+  }
+  if (kind === 'cardio') {
+    const rows = (await db.cardio.toArray()).sort((a, b) => a.date.localeCompare(b.date) || (a.at ?? 0) - (b.at ?? 0))
+    return toCsv(['date', 'activity', 'minutes', 'effort', 'km', 'incline_pct', 'note'], rows.map((c) => [c.date, c.kind, c.minutes, c.effort, c.km, c.incline, c.note]))
   }
   if (kind === 'food') {
     const logs = (await db.foodLogs.toArray()).sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt)

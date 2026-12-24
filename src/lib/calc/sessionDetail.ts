@@ -1,9 +1,10 @@
 import { NON_MUSCLE_GROUPS } from '../../db/seed/exercises'
 import type { Exercise, Muscle, Workout, WorkoutSet } from '../../db/types'
+import { countUnit } from '../cardio'
 import { IMPORT_ID } from '../workoutImport'
 import { loadRuleOf, sameRule, totalKg, typedKg } from './load'
 import { percentChange } from './nutrition'
-import { epley1RM, isCountedSet, volume } from './strength'
+import { epley1RM, extrasOf, isCountedSet, volume } from './strength'
 import { pairWith } from './superset'
 
 /** Sets ticked closer together than this were ticked in one go, so the gap says nothing about rest. */
@@ -20,6 +21,9 @@ export interface SetRow {
   totalKg: number | null
   /** Since the set ticked before it, in any exercise. `null` for the first one or when unknown. */
   restMs: number | null
+  /** Cardio in minutes. */
+  km?: number
+  incline?: number
 }
 
 export interface ExerciseDetail {
@@ -41,12 +45,6 @@ export interface SessionDetail {
   reps: number
   /** Working sets per muscle, most first. */
   muscles: [Muscle, number][]
-}
-
-/** What an exercise's "reps" are, going by its name. */
-export function countUnit(ex: Pick<Exercise, 'name'> | undefined): 'reps' | 'seconds' | 'minutes' {
-  const m = /\((seconds|minutes)/i.exec(ex?.name ?? '')
-  return m ? (m[1]!.toLowerCase() as 'seconds' | 'minutes') : 'reps'
 }
 
 export function sessionDetail(
@@ -88,6 +86,7 @@ export function sessionDetail(
         reps: s.reps,
         totalKg: totals[i]!.kg,
         restMs: rest.get(s.id) ?? null,
+        ...extrasOf(s),
       })),
       volumeKg: volume(totals),
       e1rm: Math.max(0, ...totals.flatMap((s) => (isCountedSet(s) ? [epley1RM(s.kg, s.reps)] : []))),

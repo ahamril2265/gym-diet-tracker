@@ -11,7 +11,7 @@ import { db } from '../../db/db'
 import { SPLIT_TEMPLATES, type SplitTemplate } from '../../db/seed/splitTemplates'
 import { saveSplit } from '../../db/splits'
 import type { Exercise, Split, SplitDay } from '../../db/types'
-import { DEFAULT_TARGET } from '../../db/workouts'
+import { startingTarget } from '../../db/workouts'
 import { useActiveSplit, useExerciseMap, type ActiveSplit } from '../../hooks/useAppData'
 import { uid } from '../../lib/id'
 import { WEEK_ORDER, WEEKDAY_SHORT } from '../../lib/date'
@@ -246,7 +246,7 @@ function Editor({ plan, linedUp, exercises }: { plan: ActiveSplit; linedUp: bool
         multiple
         onPickMany={(ids) => {
           if (pickerDay) {
-            updateDay(pickerDay.id, { exercises: [...pickerDay.exercises, ...ids.map((exerciseId) => ({ exerciseId, ...DEFAULT_TARGET }))] })
+            updateDay(pickerDay.id, { exercises: [...pickerDay.exercises, ...ids.map((exerciseId) => ({ exerciseId, ...startingTarget(exercises.get(exerciseId)) }))] })
           }
           setPickerFor(null)
         }}

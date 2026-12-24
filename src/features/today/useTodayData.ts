@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db'
-import type { Workout, WorkoutSet } from '../../db/types'
+import type { ISODate, Workout, WorkoutSet } from '../../db/types'
 import { historyBestsFor } from '../../db/workouts'
 import { withTotals } from '../../lib/calc/load'
 import { percentChange } from '../../lib/calc/nutrition'
@@ -11,14 +11,18 @@ import type { Bests } from '../../lib/calc/strength'
 import { volume } from '../../lib/calc/strength'
 import { toISODate } from '../../lib/date'
 
-/** Current streak (see computeStreak). */
+/** Current streak (see computeStreak). Days with only cardio count too. */
 export function useStreak(): number | undefined {
   return useLiveQuery(async () => {
-    const [workouts, settings] = await Promise.all([db.workouts.filter((w) => w.endedAt !== null).toArray(), db.settings.get('app')])
+    const [workouts, cardio, settings] = await Promise.all([
+      db.workouts.filter((w) => w.endedAt !== null).toArray(),
+      db.cardio.orderBy('date').uniqueKeys() as Promise<unknown> as Promise<ISODate[]>,
+      db.settings.get('app'),
+    ])
     const split = settings?.activeSplitId ? await db.splits.get(settings.activeSplitId) : undefined
     return computeStreak(
       toISODate(),
-      workouts.map((w) => w.date),
+      [...workouts.map((w) => w.date), ...cardio],
       split?.schedule ?? null,
       split?.mode === 'rotation' ? ROTATION_MAX_REST : undefined,
     )

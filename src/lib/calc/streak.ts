@@ -9,7 +9,7 @@ import { addDays, fromISODate } from '../date'
 export type StreakRule = { schedule: (string | null)[] | null; maxRest?: undefined } | { schedule?: undefined; maxRest: number }
 
 /**
- * The streak day by day, from your first workout to `today` (each entry is the streak at the end of that day).
+ * The streak day by day (days with a workout or cardio), from your first workout to `today` (each entry is the streak at the end of that day).
  * Rest days that keep the streak count toward it. Today only breaks it once it's over: an untrained day today
  * doesn't break it yet.
  */

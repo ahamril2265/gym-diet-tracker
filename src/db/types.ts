@@ -105,6 +105,10 @@ export interface Settings {
   /** Weight plates the gym has, in each unit. */
   plates: Record<WeightUnit, number[]>
   plans: PlanLine
+  /** Cardio minutes to reach each week; hard minutes count double. */
+  cardioGoalMin: number
+  /** Steps to reach each day (Android app with Health Connect). */
+  stepGoal: number
 }
 
 /** Rotation plans around the active one (db/plan.ts). */
@@ -250,6 +254,27 @@ export interface WorkoutSet {
   done: boolean
   rpe?: number
   completedAt?: number
+  /** Cardio in minutes: distance covered, and the treadmill's incline in %. */
+  km?: number
+  incline?: number
+}
+
+export type CardioKind = 'walk' | 'run' | 'cycle' | 'stairs' | 'row' | 'elliptical' | 'swim' | 'rope' | 'sport' | 'other'
+export type CardioEffort = 'easy' | 'moderate' | 'hard'
+
+/** Cardio done outside a workout. */
+export interface CardioLog {
+  id: string
+  date: ISODate
+  /** When it was logged; `null` for entries added for an earlier day. */
+  at: number | null
+  kind: CardioKind
+  minutes: number
+  effort: CardioEffort
+  km?: number
+  /** % */
+  incline?: number
+  note?: string
 }
 
 export interface Serving {

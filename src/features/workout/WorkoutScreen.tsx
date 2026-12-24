@@ -10,6 +10,7 @@ import type { Settings, WorkoutSet } from '../../db/types'
 import { addExercise, DEFAULT_TARGET, deleteWorkout, finishWorkout, removeExercise, replaceExercise, switchVariant } from '../../db/workouts'
 import { useExerciseMap, useSettings } from '../../hooks/useAppData'
 import { useWakeLock } from '../../lib/feedback'
+import { countUnit } from '../../lib/cardio'
 import { formatTarget } from '../../lib/format'
 import { ElapsedClock } from './ElapsedClock'
 import { afterTick, pairTurn, pairWith, progressOf } from '../../lib/calc/superset'
@@ -47,7 +48,7 @@ export default function WorkoutScreen() {
     )
   }
   if (data.workout.endedAt !== null) {
-    return <WorkoutSummary data={data} unit={settings.weightUnit} justFinished={finishedHere} />
+    return <WorkoutSummary data={data} unit={settings.weightUnit} lengthUnit={settings.lengthUnit} justFinished={finishedHere} />
   }
   return <LiveWorkout data={data} settings={settings} onFinished={() => setFinishedHere(true)} />
 }
@@ -190,6 +191,7 @@ function LiveWorkout({ data, settings, onFinished }: { data: WorkoutData; settin
             bests={bests[current] ?? { e1rm: 0, kgByReps: {}, count: 0 }}
             target={workout.targets[current] ?? DEFAULT_TARGET}
             unit={settings.weightUnit}
+            lengthUnit={settings.lengthUnit}
             plates={settings.plates}
             onTicked={onTicked}
             note={workout.exerciseNotes[current] ?? ''}
@@ -318,7 +320,7 @@ function ExerciseQueue({
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] font-bold">{ex?.name ?? 'Exercise'}</span>
                   <span className="num block text-[13px] font-semibold text-muted">
-                    {done}/{list.length} sets · {formatTarget(target)}
+                    {done}/{list.length} sets · {formatTarget(target, countUnit(ex))}
                   </span>
                   {partner && <span className="block truncate text-[12px] font-bold text-accent">Superset with {data.exercises.get(partner)?.name}</span>}
                 </span>

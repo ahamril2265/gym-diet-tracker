@@ -74,6 +74,12 @@ async function todaySum(dataType: HealthDataType): Promise<number | null> {
   }
 }
 
+/** Steps so far today; `null` when the app may not read steps. */
+export async function todaySteps(): Promise<number | null> {
+  const { granted } = await watchStatus()
+  return granted.includes('steps') ? ((await todaySum('steps')) ?? 0) : null
+}
+
 /** Totals per source app, for the no-double-counting fallback. Exported for tests. */
 export function sumBySource(samples: { value: number; sourceId?: string; sourceName?: string }[]): Record<string, number> {
   const out: Record<string, number> = {}

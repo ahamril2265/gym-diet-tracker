@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { SEED_EXERCISES } from '../../db/seed/exercises'
 import type { WorkoutSet } from '../../db/types'
-import { compareSessions, countUnit, previousAsTyped, sessionDetail } from './sessionDetail'
+import { countUnit } from '../cardio'
+import { compareSessions, previousAsTyped, sessionDetail } from './sessionDetail'
 
 const exercises = new Map(SEED_EXERCISES.map((e) => [e.id, e]))
 const T0 = 1_000_000_000

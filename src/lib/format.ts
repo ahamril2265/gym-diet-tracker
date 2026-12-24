@@ -1,4 +1,5 @@
 import type { ISODate, WeightUnit } from '../db/types'
+import { formatCount, type CountUnit } from './cardio'
 import { addDays, fromISODate, WEEKDAY_SHORT } from './date'
 import { round, weightFromKg } from './units'
 
@@ -28,10 +29,10 @@ export function formatWeightValue(kg: number, unit: WeightUnit): string {
   return String(v)
 }
 
-/** "62.5 × 8" (or "— " when missing). */
-export function formatSet(kg: number | null, reps: number | null, unit: WeightUnit): string {
+/** "62.5 × 8" (or "— " when missing); without a weight "8 reps", "30 s" or "20 min". */
+export function formatSet(kg: number | null, reps: number | null, unit: WeightUnit, counts: CountUnit = 'reps'): string {
   if (reps === null) return '—'
-  if (kg === null || kg === 0) return `${reps} reps`
+  if (kg === null || kg === 0) return formatCount(reps, counts)
   return `${formatWeightValue(kg, unit)} × ${reps}`
 }
 
@@ -40,10 +41,10 @@ export function formatVolume(kg: number, unit: WeightUnit): string {
   return `${Math.round(weightFromKg(kg, unit)).toLocaleString('en-IN')} ${unit}`
 }
 
-/** "3 × 8–12" or "4 × 5". */
-export function formatTarget(t: { sets: number; repMin: number; repMax: number }): string {
-  const reps = t.repMin === t.repMax ? `${t.repMin}` : `${t.repMin}–${t.repMax}`
-  return `${t.sets} × ${reps}`
+/** "3 × 8–12" or "4 × 5"; for timed exercises "1 × 20–25 min". */
+export function formatTarget(t: { sets: number; repMin: number; repMax: number }, counts: CountUnit = 'reps'): string {
+  const range = t.repMin === t.repMax ? `${t.repMin}` : `${t.repMin}–${t.repMax}`
+  return `${t.sets} × ${counts === 'reps' ? range : formatCount(range, counts)}`
 }
 
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const

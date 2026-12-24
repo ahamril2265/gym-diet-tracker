@@ -7,9 +7,9 @@ import { Field } from '../../components/Field'
 import { ScreenSkeleton } from '../../components/Skeleton'
 import { deleteRoutine, saveRoutine } from '../../db/splits'
 import type { Exercise, Settings, SplitDay, SplitExercise } from '../../db/types'
-import { DEFAULT_TARGET } from '../../db/workouts'
+import { startingTarget } from '../../db/workouts'
 import { useActiveSplit, useActiveWorkout, useExerciseMap, useSettings, type ActiveSplit } from '../../hooks/useAppData'
-import { estimateSessionMinutes } from '../../lib/calc/workoutTime'
+import { estimateSessionMinutes, plannedFor } from '../../lib/calc/workoutTime'
 import { WEEK_ORDER, WEEKDAY_SHORT } from '../../lib/date'
 import { ExercisePickerSheet } from '../exercises/ExercisePickerSheet'
 import { useStartWorkout } from '../workout/useStartWorkout'
@@ -66,7 +66,7 @@ function Builder({
   const minutes = estimateSessionMinutes(
     items.flatMap((e) => {
       const ex = exercises.get(e.exerciseId)
-      return ex ? [{ sets: e.sets, isCompound: ex.isCompound, withNext: e.withNext }] : []
+      return ex ? [plannedFor(e, ex)] : []
     }),
     { compoundSec: settings.restCompoundSec, accessorySec: settings.restAccessorySec },
   )
@@ -231,7 +231,7 @@ function Builder({
         disabledIds={new Set(items.map((e) => e.exerciseId))}
         onClose={() => setPickerOpen(false)}
         onPickMany={(ids) => {
-          setItems((list) => [...list, ...ids.map((exerciseId) => ({ exerciseId, ...DEFAULT_TARGET }))])
+          setItems((list) => [...list, ...ids.map((exerciseId) => ({ exerciseId, ...startingTarget(exercises.get(exerciseId)) }))])
           setError(null)
           setPickerOpen(false)
         }}

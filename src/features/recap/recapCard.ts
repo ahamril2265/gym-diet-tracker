@@ -12,6 +12,9 @@ export interface RecapCardOptions {
   includeWeight: boolean
 }
 
+/** The picture has room for this many. */
+const MAX_ITEMS = 6
+
 /** What the picture says besides the workouts, in order. Nothing empty is shown. */
 export function recapCardItems(r: WeekRecap, exercises: RecapData['exercises'], o: RecapCardOptions): { label: string; value: string }[] {
   const top = r.records[0]
@@ -20,9 +23,10 @@ export function recapCardItems(r: WeekRecap, exercises: RecapData['exercises'], 
     ...(r.streak > 0 ? [{ label: 'Streak', value: `${r.streak} ${r.streak === 1 ? 'day' : 'days'}` }] : []),
     ...(r.prCount > 0 ? [{ label: 'New records', value: String(r.prCount) }] : []),
     ...(r.proteinDays > 0 ? [{ label: 'Protein target', value: `${r.proteinDays} / 7 days` }] : []),
+    ...(r.cardioMinutes > 0 ? [{ label: 'Cardio', value: `${r.cardioMinutes} min` }] : []),
     ...(o.includeWeight && r.weight ? [{ label: 'Body weight', value: formatWeightChange(r.weight, o.unit) }] : []),
     ...(top ? [{ label: exercises.get(top.exerciseId)?.name ?? 'Best record', value: formatSet(top.kg, top.reps, o.unit) }] : []),
-  ]
+  ].slice(0, MAX_ITEMS)
 }
 
 /** The picture shared for a week. */

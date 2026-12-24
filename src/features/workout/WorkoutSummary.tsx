@@ -6,7 +6,7 @@ import { Button, IconButton } from '../../components/Button'
 import { HeroCard } from '../../components/HeroCard'
 import { db } from '../../db/db'
 import { MUSCLE_LABEL } from '../../db/seed/exercises'
-import type { WeightUnit } from '../../db/types'
+import type { LengthUnit, WeightUnit } from '../../db/types'
 import { deleteWorkout, previousSession } from '../../db/workouts'
 import { withTotals } from '../../lib/calc/load'
 import { summarizeSession } from '../../lib/calc/session'
@@ -23,7 +23,7 @@ const fullDate = (t: number) => new Date(t).toLocaleDateString('en-IN', { weekda
 const clock = (t: number) => new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })
 
 /** Finish summary (right after finishing) and the read-only view of past workouts. */
-export function WorkoutSummary({ data, unit, justFinished }: { data: WorkoutData; unit: WeightUnit; justFinished: boolean }) {
+export function WorkoutSummary({ data, unit, lengthUnit, justFinished }: { data: WorkoutData; unit: WeightUnit; lengthUnit: LengthUnit; justFinished: boolean }) {
   const navigate = useNavigate()
   const { workout, sets, exercises, bests } = data
   const summary = useMemo(() => summarizeSession(workout, withTotals(sets, exercises), bests), [workout, sets, exercises, bests])
@@ -117,7 +117,7 @@ export function WorkoutSummary({ data, unit, justFinished }: { data: WorkoutData
         </section>
       )}
 
-      <SessionExercises data={data} detail={detail} prSets={prSets} unit={unit} />
+      <SessionExercises data={data} detail={detail} prSets={prSets} unit={unit} lengthUnit={lengthUnit} />
 
       <div className="flex flex-col gap-3">
         {justFinished && (

@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { BookOpen, CalendarDays, Pencil, Play, Plus, Sparkles } from 'lucide-react'
+import { BookOpen, CalendarDays, HeartPulse, Pencil, Play, Plus, Sparkles } from 'lucide-react'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { Button, ButtonLink } from '../../components/Button'
 import { Chip } from '../../components/Chip'
@@ -11,8 +12,9 @@ import { MUSCLE_LABEL } from '../../db/seed/exercises'
 import type { Exercise, Settings, SplitDay } from '../../db/types'
 import { useActiveSplit, useActiveWorkout, useExerciseMap, useSettings } from '../../hooks/useAppData'
 import { rotationLabel } from '../../lib/calc/rotation'
-import { estimateSessionMinutes } from '../../lib/calc/workoutTime'
+import { estimateSessionMinutes, plannedFor } from '../../lib/calc/workoutTime'
 import { WEEK_ORDER, WEEKDAY_SHORT } from '../../lib/date'
+import { CardioSheet } from '../cardio/CardioSheet'
 import { ResumeCard } from '../workout/ResumeCard'
 import { useStartWorkout } from '../workout/useStartWorkout'
 import { usePlanLine } from './usePlanLine'
@@ -40,6 +42,7 @@ export default function TrainScreen() {
   const { start, starting } = useStartWorkout()
   const rotation = useRotationPlan(split)
   const nextPlan = usePlanLine()?.queue[0]?.split
+  const [cardio, setCardio] = useState(false)
 
   if (split === undefined || workout === undefined || !exercises || !settings || !history || rotation === undefined) return <ScreenSkeleton />
 
@@ -124,6 +127,10 @@ export default function TrainScreen() {
         >
           Start empty workout
         </Button>
+        <Button variant="surface" block icon={<HeartPulse size={18} aria-hidden="true" />} onClick={() => setCardio(true)}>
+          Log cardio
+        </Button>
+        <CardioSheet open={cardio} onClose={() => setCardio(false)} />
         {workout && <p className="text-center text-[13px] text-faint">Finish your current workout to start another.</p>}
       </section>
 
@@ -172,7 +179,7 @@ function DayCard({
   })
   const muscles = [...new Set(list.map((e) => MUSCLE_LABEL[e.ex.muscle]))]
   const minutes = estimateSessionMinutes(
-    list.map((e) => ({ sets: e.sets, isCompound: e.ex.isCompound, withNext: e.withNext })),
+    list.map((e) => plannedFor(e, e.ex)),
     { compoundSec: settings.restCompoundSec, accessorySec: settings.restAccessorySec },
   )
   return (

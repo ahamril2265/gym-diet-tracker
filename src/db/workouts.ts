@@ -1,17 +1,25 @@
 import Dexie from 'dexie'
-import { bestsOf, planSets, type Bests } from '../lib/calc/strength'
+import { bestsOf, extrasOf, planSets, type Bests } from '../lib/calc/strength'
 import { loggedSets, suggestNext, type LoggedSet, type RepTarget, type Suggestion } from '../lib/calc/suggest'
 import { DEFAULT_PLATES } from '../lib/calc/plates'
 import { pairsOf } from '../lib/calc/superset'
 import { loadRuleOf, sameRule, totalKg, typedKg, withTotals } from '../lib/calc/load'
+import { countUnit } from '../lib/cardio'
 import { toISODate } from '../lib/date'
 import { uid } from '../lib/id'
 import { IMPORT_ID } from '../lib/workoutImport'
 import { db } from './db'
 import { countRotation, PLAN_TABLES, uncountRotation } from './plan'
-import type { ISODate, LoadRule, Workout, WorkoutSet } from './types'
+import type { Exercise, ISODate, LoadRule, Workout, WorkoutSet } from './types'
 
 export const DEFAULT_TARGET = { sets: 3, repMin: 8, repMax: 12 } as const
+
+/** Sets and reps for a newly added exercise; timed ones get a sensible time instead. */
+export function startingTarget(ex: Pick<Exercise, 'name'> | undefined): { sets: number; repMin: number; repMax: number } {
+  const counts = countUnit(ex)
+  if (counts === 'minutes') return { sets: 1, repMin: 20, repMax: 30 }
+  return counts === 'seconds' ? { sets: 3, repMin: 30, repMax: 45 } : { ...DEFAULT_TARGET }
+}
 
 function omit<V>(rec: Record<string, V>, key: string): Record<string, V> {
   const copy = { ...rec }
@@ -162,6 +170,7 @@ async function plannedSetRows(
     reps: p.reps,
     isWarmup: p.isWarmup,
     done: false,
+    ...extrasOf(p),
   }))
 }
 
@@ -204,10 +213,11 @@ export async function addExercise(workoutId: string, exerciseId: string): Promis
   await db.transaction('rw', db.workouts, db.sets, db.exercises, db.settings, async () => {
     const w = await db.workouts.get(workoutId)
     if (!w || w.exerciseOrder.includes(exerciseId)) return
-    const rows = await plannedSetRows(w, exerciseId, DEFAULT_TARGET)
+    const target = startingTarget(await db.exercises.get(exerciseId))
+    const rows = await plannedSetRows(w, exerciseId, target)
     await db.workouts.update(workoutId, {
       exerciseOrder: [...w.exerciseOrder, exerciseId],
-      targets: { ...w.targets, [exerciseId]: { ...DEFAULT_TARGET } },
+      targets: { ...w.targets, [exerciseId]: target },
     })
     await db.sets.bulkAdd(rows)
   })
@@ -323,11 +333,12 @@ export async function addSet(workoutId: string, exerciseId: string): Promise<voi
       reps: last?.reps ?? null,
       isWarmup: false,
       done: false,
+      ...extrasOf(last),
     })
   })
 }
 
-export async function updateSet(id: string, patch: Partial<Pick<WorkoutSet, 'kg' | 'reps' | 'isWarmup' | 'done' | 'completedAt' | 'rpe'>>) {
+export async function updateSet(id: string, patch: Partial<Pick<WorkoutSet, 'kg' | 'reps' | 'isWarmup' | 'done' | 'completedAt' | 'rpe' | 'km' | 'incline'>>) {
   await db.sets.update(id, patch)
 }
 

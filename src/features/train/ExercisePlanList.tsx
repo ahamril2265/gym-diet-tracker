@@ -6,6 +6,7 @@ import { NumberInput } from '../../components/NumberInput'
 import { alternativesFor } from '../../db/seed/alternatives'
 import { MUSCLE_LABEL } from '../../db/seed/exercises'
 import type { Exercise, SplitExercise } from '../../db/types'
+import { countUnit } from '../../lib/cardio'
 import { movePlanned, partnerIndex, removePlanned, togglePair } from '../../lib/calc/superset'
 import { ExercisePickerSheet } from '../exercises/ExercisePickerSheet'
 
@@ -74,7 +75,7 @@ export function ExercisePlanList({
                   ×
                 </span>
                 <NumberInput
-                  label={`${name} minimum reps`}
+                  label={`${name} minimum ${countUnit(ex)}`}
                   value={e.repMin}
                   min={1}
                   max={100}
@@ -85,7 +86,7 @@ export function ExercisePlanList({
                   –
                 </span>
                 <NumberInput
-                  label={`${name} maximum reps`}
+                  label={`${name} maximum ${countUnit(ex)}`}
                   value={e.repMax}
                   min={1}
                   max={100}

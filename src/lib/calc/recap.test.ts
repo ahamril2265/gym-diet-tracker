@@ -27,6 +27,8 @@ function data(sessions: ReturnType<typeof session>[], more: Partial<RecapData> =
     exercises: new Map(),
     foodDays: [],
     bodyWeights: [],
+    cardio: [],
+    cardioGoal: 150,
     proteinTarget: 150,
     streakRule: { maxRest: 2 },
     ...more,

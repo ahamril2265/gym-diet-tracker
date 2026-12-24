@@ -11,6 +11,8 @@ works offline. There's no account and no backend: **your data stays on your devi
 - **Train** — routines you build by picking exercises (or start from PPL / Upper-Lower / Full Body / Bro
   templates), weekly schedule, exercise library (60+ plus your own), live workout with rest timer, PREVIOUS
   column and prefill from last time, warm-ups, PR badges, finish summary, history.
+- **Cardio** — quick log for walks, runs, rides and more (minutes, effort, optional distance and incline), minutes
+  and distance for cardio inside workouts, a weekly minutes goal, and steps from Health Connect in the Android app.
 - **Eat** — 7-day log with meals, ~135 common Indian foods in household portions (katori, roti, idli…),
   search with Hindi/regional names, quick add, edit any food, swipe to edit/delete, copy the previous day.
 - **Camera** — barcode lookup via Open Food Facts (with a nutrition-label photo fallback) and meal photos

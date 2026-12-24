@@ -84,13 +84,18 @@ export function detectPRs<T extends SetLike & { id: string }>(history: Bests, or
   return prs
 }
 
-export interface PlannedSet {
+/** Distance and incline of a cardio set. */
+type CardioExtras = Pick<WorkoutSet, 'km' | 'incline'>
+
+export interface PlannedSet extends CardioExtras {
   isWarmup: boolean
   kg: number | null
   reps: number | null
 }
 
-type OrderedSet = SetLike & { order: number }
+type OrderedSet = SetLike & CardioExtras & { order: number }
+
+export const extrasOf = (s: CardioExtras | undefined): CardioExtras => ({ ...(s?.km ? { km: s.km } : {}), ...(s?.incline ? { incline: s.incline } : {}) })
 
 const byOrder = <T extends { order: number }>(a: T, b: T) => a.order - b.order
 
@@ -104,10 +109,10 @@ export function planSets(previous: OrderedSet[], targetSets: number): PlannedSet
   const warm = sorted.filter((s) => s.isWarmup)
   const work = sorted.filter((s) => !s.isWarmup)
   const workingCount = targetSets > 0 ? targetSets : Math.max(work.length, 3)
-  const planned: PlannedSet[] = warm.map((s) => ({ isWarmup: true, kg: s.kg, reps: s.reps }))
+  const planned: PlannedSet[] = warm.map((s) => ({ isWarmup: true, kg: s.kg, reps: s.reps, ...extrasOf(s) }))
   for (let i = 0; i < workingCount; i++) {
     const src = work[i] ?? work[work.length - 1]
-    planned.push({ isWarmup: false, kg: src?.kg ?? null, reps: src?.reps ?? null })
+    planned.push({ isWarmup: false, kg: src?.kg ?? null, reps: src?.reps ?? null, ...extrasOf(src) })
   }
   return planned
 }

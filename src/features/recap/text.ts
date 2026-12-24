@@ -14,11 +14,12 @@ export function formatWeightChange(w: NonNullable<WeekRecap['weight']>, unit: We
   return w.change === null ? now : `${now} (${signedWeight(w.change, unit)})`
 }
 
-/** One line for the card on Today: "4 workouts · 2 records · protein on 5 days". */
+/** One line for the card on Today: "4 workouts · 90 min cardio · 2 records · protein on 5 days". */
 export function recapLine(r: WeekRecap): string {
   const n = (count: number, one: string) => `${count} ${one}${count === 1 ? '' : 's'}`
   return [
     n(r.workouts.length, 'workout'),
+    ...(r.cardioMinutes ? [`${r.cardioMinutes} min cardio`] : []),
     ...(r.prCount ? [n(r.prCount, 'record')] : []),
     ...(r.proteinDays ? [`protein on ${n(r.proteinDays, 'day')}`] : []),
   ].join(' · ')

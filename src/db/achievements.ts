@@ -28,6 +28,7 @@ export async function loadAchievementInput(database: AppDB = db, today: ISODate 
       today,
       workouts: workouts.map(({ id, date, startedAt, splitDayId }) => ({ id, date, startedAt, splitDayId })),
       sets,
+      cardioDates: (await database.cardio.orderBy('date').keys()) as ISODate[],
       schedule: split?.schedule ?? null,
       ...(rotation ? { rotation } : {}),
       pastRotations: settings.plans.past,

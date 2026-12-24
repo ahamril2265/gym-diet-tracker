@@ -1,5 +1,6 @@
 import type { BodyWeight, Exercise, ISODate, Workout, WorkoutSet } from '../../db/types'
 import { addDays } from '../date'
+import { cardioWeek, type CardioSession } from './cardio'
 import { movingAverage, prHistory, weekStart, type PrEvent } from './progress'
 import { streakTimeline, type StreakRule } from './streak'
 import { volume } from './strength'
@@ -16,6 +17,10 @@ export interface RecapData {
   /** Protein eaten per day with food logged. */
   foodDays: { date: ISODate; protein: number }[]
   bodyWeights: BodyWeight[]
+  /** On its own and in finished workouts. */
+  cardio: CardioSession[]
+  /** Minutes a week. */
+  cardioGoal: number
   proteinTarget: number
   streakRule: StreakRule
 }
@@ -42,6 +47,8 @@ export interface WeekRecap {
   streak: number
   foodDays: number
   proteinDays: number
+  /** Toward the weekly goal: hard minutes count double. */
+  cardioMinutes: number
   /** 7-day average at the last weigh-in, and its change since the week before (`null` if not weighed then). */
   weight: { kg: number; change: number | null } | null
   /** Anything logged at all? */
@@ -70,9 +77,10 @@ export function weekRecap(data: RecapData, monday: ISODate): WeekRecap {
   for (const p of prs) if (p.e1rm > (best.get(p.exerciseId)?.e1rm ?? -1)) best.set(p.exerciseId, p)
 
   const end = inProgress ? data.today : to
-  const streak = streakTimeline(data.today, data.workouts.map((w) => w.date), data.streakRule).find((d) => d.date === end)?.streak ?? 0
+  const streak = streakTimeline(data.today, [...data.workouts, ...data.cardio].map((x) => x.date), data.streakRule).find((d) => d.date === end)?.streak ?? 0
 
   const food = data.foodDays.filter(thisWeek)
+  const cardioMinutes = cardioWeek(data.cardio, from).counted
   // Two weeks of earlier weigh-ins to compare with, plus the week their averages look back on.
   const trend = movingAverage(data.bodyWeights.filter(between(addDays(from, -21), to)))
   const last = trend.filter(thisWeek).pop()
@@ -92,8 +100,9 @@ export function weekRecap(data: RecapData, monday: ISODate): WeekRecap {
     streak,
     foodDays: food.length,
     proteinDays: food.filter((d) => data.proteinTarget > 0 && Math.round(d.protein) >= data.proteinTarget).length,
+    cardioMinutes,
     weight: last ? { kg: last.trend, change: base ? Math.round((last.trend - base.trend) * 100) / 100 : null } : null,
-    hasActivity: workouts.length > 0 || food.length > 0 || last !== undefined,
+    hasActivity: workouts.length > 0 || food.length > 0 || cardioMinutes > 0 || last !== undefined,
   }
 }
 
@@ -101,7 +110,7 @@ export function weekRecap(data: RecapData, monday: ISODate): WeekRecap {
 export function recapWeeks(data: RecapData): { first: ISODate; current: ISODate } {
   const current = weekStart(data.today)
   let first = current
-  for (const list of [data.workouts, data.foodDays, data.bodyWeights]) for (const { date } of list) if (date < first) first = date
+  for (const list of [data.workouts, data.foodDays, data.bodyWeights, data.cardio]) for (const { date } of list) if (date < first) first = date
   return { first: weekStart(first), current }
 }
 

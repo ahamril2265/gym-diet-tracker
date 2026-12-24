@@ -15,6 +15,7 @@ import { backupStale, hadFalseBackup, readLastBackup, writeLastBackup } from './
 
 const CSVS: { kind: CsvKind; label: string }[] = [
   { kind: 'workouts', label: 'Workout sets' },
+  { kind: 'cardio', label: 'Cardio' },
   { kind: 'food', label: 'Food log' },
   { kind: 'weight', label: 'Body weight' },
   { kind: 'measurements', label: 'Measurements' },
@@ -23,6 +24,7 @@ const CSVS: { kind: CsvKind; label: string }[] = [
 const TABLE_LABEL: Partial<Record<TableName, string>> = {
   workouts: 'Workouts',
   sets: 'Sets',
+  cardio: 'Cardio entries',
   foodLogs: 'Food entries',
   foods: 'Foods',
   bodyWeights: 'Weigh-ins',
@@ -321,8 +323,8 @@ function DeleteAllSheet({ open, onClose }: { open: boolean; onClose: () => void 
     <BottomSheet open={open} onClose={onClose} title="Delete all your data?">
       <div className="flex flex-col gap-4 p-4">
         <p className="text-[14px] text-muted">
-          This permanently removes everything the app keeps on this phone: your profile, workouts, food log, weigh-ins,
-          measurements, progress photos, routines, your Gemini key and your consents. It can’t be undone.
+          This permanently removes everything the app keeps on this phone: your profile, workouts, cardio, food log,
+          weigh-ins, measurements, progress photos, routines, your Gemini key and your consents. It can’t be undone.
         </p>
         <p className="text-[14px] text-muted">
           Want a copy first? Close this and tap <strong className="text-fg">{isNativeApp() ? 'Save backup' : 'Download backup'}</strong>. Backups you already

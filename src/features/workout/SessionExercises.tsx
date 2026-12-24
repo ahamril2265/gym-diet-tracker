@@ -1,16 +1,17 @@
 import { Check, Info, Trophy } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { cx } from '../../components/cx'
-import type { Exercise, WeightUnit } from '../../db/types'
+import type { Exercise, LengthUnit, WeightUnit } from '../../db/types'
 import { loadModeLabel, loadRuleOf } from '../../lib/calc/load'
-import { countUnit, previousAsTyped, type ExerciseDetail, type SessionDetail } from '../../lib/calc/sessionDetail'
+import { previousAsTyped, type ExerciseDetail, type SessionDetail } from '../../lib/calc/sessionDetail'
+import { cardioExtras, countUnit, formatDistance, isTimedCardio } from '../../lib/cardio'
 import { fromISODate } from '../../lib/date'
 import { formatClock, formatSet, formatShortDate, formatTarget, formatVolume, formatWeightValue } from '../../lib/format'
 import { ExerciseGuideSheet } from '../exercises/ExerciseGuide'
 import type { WorkoutData } from './useWorkoutData'
 
 /** Every exercise of a finished workout: a table of its sets, then how it compares with the plan and last time. */
-export function SessionExercises({ data, detail, prSets, unit }: { data: WorkoutData; detail: SessionDetail; prSets: Set<string>; unit: WeightUnit }) {
+export function SessionExercises({ data, detail, prSets, unit, lengthUnit }: { data: WorkoutData; detail: SessionDetail; prSets: Set<string>; unit: WeightUnit; lengthUnit: LengthUnit }) {
   const [guide, setGuide] = useState<Exercise | null>(null)
   const hasRest = detail.groups.flat().some((e) => e.sets.some((s) => s.restMs !== null))
 
@@ -27,7 +28,7 @@ export function SessionExercises({ data, detail, prSets, unit }: { data: Workout
         <div key={group[0]!.exerciseId} className={cx('card divide-y divide-divider', group.length > 1 && 'border-accent/60')}>
           {group.length > 1 && <p className="px-4 py-2 text-[12px] font-extrabold uppercase tracking-[0.12em] text-accent">Superset</p>}
           {group.map((e) => (
-            <ExerciseBlock key={e.exerciseId} e={e} data={data} prSets={prSets} unit={unit} onGuide={setGuide} />
+            <ExerciseBlock key={e.exerciseId} e={e} data={data} prSets={prSets} unit={unit} lengthUnit={lengthUnit} onGuide={setGuide} />
           ))}
         </div>
       ))}
@@ -36,13 +37,19 @@ export function SessionExercises({ data, detail, prSets, unit }: { data: Workout
   )
 }
 
-function ExerciseBlock({ e, data, prSets, unit, onGuide }: { e: ExerciseDetail; data: WorkoutData; prSets: Set<string>; unit: WeightUnit; onGuide: (ex: Exercise) => void }) {
+/** The number without its unit, which the table's heading gives. */
+const bare = (text: string) => text.replace(/ (reps|s|min)$/, '')
+
+function ExerciseBlock({ e, data, prSets, unit, lengthUnit, onGuide }: { e: ExerciseDetail; data: WorkoutData; prSets: Set<string>; unit: WeightUnit; lengthUnit: LengthUnit; onGuide: (ex: Exercise) => void }) {
   const ex = data.exercises.get(e.exerciseId)
   const own = data.sets.filter((s) => s.exerciseId === e.exerciseId)
   const mode = (own[0]?.load ?? loadRuleOf(ex)).mode
   const counts = countUnit(ex)
-  const weighted = e.sets.some((s) => s.kg)
-  const showTotal = e.sets.some((s) => s.totalKg !== null && s.totalKg !== s.kg)
+  const timed = isTimedCardio(ex)
+  const weighted = !timed && e.sets.some((s) => s.kg)
+  const showTotal = weighted && e.sets.some((s) => s.totalKg !== null && s.totalKg !== s.kg)
+  const showKm = e.sets.some((s) => s.km)
+  const showIncline = e.sets.some((s) => s.incline)
   const showRest = e.sets.some((s) => s.restMs !== null)
   const previous = previousAsTyped(data.previous[e.exerciseId] ?? [], own, ex).filter((s) => !s.isWarmup)
   const working = e.sets.filter((s) => s.number !== null).length
@@ -72,6 +79,8 @@ function ExerciseBlock({ e, data, prSets, unit, onGuide }: { e: ExerciseDetail; 
             <th scope="col" className="pb-1 text-left">Set</th>
             <th scope="col" className="pb-1 pl-2 text-right">{weighted ? `${unit} × ${counts}` : counts}</th>
             {showTotal && <th scope="col" className="pb-1 pl-2 text-right">Total</th>}
+            {showKm && <th scope="col" className="pb-1 pl-2 text-right">Distance</th>}
+            {showIncline && <th scope="col" className="pb-1 pl-2 text-right">Incline</th>}
             {showRest && <th scope="col" className="pb-1 pl-2 text-right">Rest</th>}
           </tr>
         </thead>
@@ -82,8 +91,10 @@ function ExerciseBlock({ e, data, prSets, unit, onGuide }: { e: ExerciseDetail; 
                 {s.number ?? <span className="text-[13px]">Warm-up</span>}
                 {prSets.has(s.id) && <Trophy size={15} className="mb-0.5 ml-1.5 inline text-flame" role="img" aria-label="Record" />}
               </th>
-              <td className={cx(cell, 'font-extrabold', prSets.has(s.id) && 'text-flame')}>{s.kg || !weighted ? formatSet(s.kg, s.reps, unit).replace(' reps', '') : `0 × ${s.reps}`}</td>
+              <td className={cx(cell, 'font-extrabold', prSets.has(s.id) && 'text-flame')}>{s.kg || !weighted ? bare(formatSet(timed ? null : s.kg, s.reps, unit, counts)) : `0 × ${s.reps}`}</td>
               {showTotal && <td className={cell}>{s.totalKg === null ? '–' : `${formatWeightValue(s.totalKg, unit)} ${unit}`}</td>}
+              {showKm && <td className={cell}>{s.km ? formatDistance(s.km, lengthUnit) : '–'}</td>}
+              {showIncline && <td className={cell}>{s.incline ? `${s.incline}%` : '–'}</td>}
               {showRest && <td className={cx(cell, 'text-muted')}>{s.restMs === null ? '–' : formatClock(s.restMs)}</td>}
             </tr>
           ))}
@@ -93,7 +104,7 @@ function ExerciseBlock({ e, data, prSets, unit, onGuide }: { e: ExerciseDetail; 
       <dl className="flex flex-col gap-1.5 text-[14px]">
         {e.target && (
           <Line label="Plan">
-            {formatTarget(e.target)}
+            {formatTarget(e.target, counts)}
             {reached ? (
               <span className="text-accent">
                 {' '}
@@ -109,12 +120,14 @@ function ExerciseBlock({ e, data, prSets, unit, onGuide }: { e: ExerciseDetail; 
         )}
         {previous.length > 0 && (
           <Line label="Last time">
-            {previous.map((s) => formatSet(s.kg, s.reps, unit).replace(' reps', '')).join(' · ')}
+            {timed
+              ? previous.map((s) => [formatSet(null, s.reps, unit, counts), cardioExtras(s, lengthUnit)].filter(Boolean).join(' · ')).join(', ')
+              : previous.map((s) => bare(formatSet(s.kg, s.reps, unit, counts))).join(' · ')}
             <span className="text-muted"> ({formatShortDate(fromISODate(previous[0]!.date))})</span>
           </Line>
         )}
-        {e.e1rm > 0 && <Line label="Est. 1RM">{`${formatWeightValue(Math.round(e.e1rm * 10) / 10, unit)} ${unit}`}</Line>}
-        {e.volumeKg > 0 && <Line label="Volume">{formatVolume(e.volumeKg, unit)}</Line>}
+        {weighted && e.e1rm > 0 && <Line label="Est. 1RM">{`${formatWeightValue(Math.round(e.e1rm * 10) / 10, unit)} ${unit}`}</Line>}
+        {weighted && e.volumeKg > 0 && <Line label="Volume">{formatVolume(e.volumeKg, unit)}</Line>}
         {note && (
           <Line label="Note">
             <span className="whitespace-pre-wrap font-semibold italic">{note}</span>

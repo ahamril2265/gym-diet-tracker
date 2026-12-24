@@ -4,8 +4,9 @@ import { BottomSheet } from '../../components/BottomSheet'
 import { Button, IconButton } from '../../components/Button'
 import { cx } from '../../components/cx'
 import { EQUIPMENT_LABEL, MUSCLE_LABEL } from '../../db/seed/exercises'
-import type { Exercise, Settings, WeightUnit, WorkoutSet } from '../../db/types'
+import type { Exercise, LengthUnit, Settings, WeightUnit, WorkoutSet } from '../../db/types'
 import { addSet, deleteSet, fillSets, setExerciseNote, updateSet, type PreviousNote } from '../../db/workouts'
+import { CARDIO, cardioExtras, countUnit, distanceFromKm, distanceToKm, distanceUnit, isTimedCardio, kindOfExercise } from '../../lib/cardio'
 import { fromISODate } from '../../lib/date'
 import { loadModeLabel, loadModesFor, loadRuleOf, totalKg, withTotals } from '../../lib/calc/load'
 import { plateBarKg } from '../../lib/calc/plates'
@@ -29,6 +30,7 @@ export interface ExerciseCardProps {
   bests: Bests
   target: { sets: number; repMin: number; repMax: number }
   unit: WeightUnit
+  lengthUnit: LengthUnit
   plates: Settings['plates']
   /** After a set is ticked: starts the rest, or moves on in a superset. */
   onTicked: (set: WorkoutSet) => void
@@ -47,8 +49,10 @@ export interface ExerciseCardProps {
   onRemove: () => void
 }
 
+const COUNT_HEAD = { reps: 'Reps', seconds: 'Sec', minutes: 'Min' }
+
 export function ExerciseCard(props: ExerciseCardProps) {
-  const { workoutId, exercise, sets, previous, suggestion, bests, target, unit, plates, onTicked, note, previousNote, onNoteAutoSaved, onNext, variants, inSession, onVariant, onReplace, onRemove } = props
+  const { workoutId, exercise, sets, previous, suggestion, bests, target, unit, lengthUnit, plates, onTicked, note, previousNote, onNoteAutoSaved, onNext, variants, inSession, onVariant, onReplace, onRemove } = props
   const [optionsFor, setOptionsFor] = useState<WorkoutSet | null>(null)
   // Open when there's a note from today or from last time, so last time's note is seen.
   const [notesOpen, setNotesOpen] = useState(note !== '' || previousNote !== null)
@@ -67,6 +71,13 @@ export function ExerciseCard(props: ExerciseCardProps) {
   const typedUnit = rule.mode === 'each' ? `${unit} each` : rule.mode === 'side' ? `${unit}/side` : unit
   const allDone = sets.length > 0 && sets.every((s) => s.done)
 
+  // Cardio is a time, without a weight; in minutes it can have a distance and an incline too.
+  const counts = countUnit(exercise)
+  const timed = isTimedCardio(exercise)
+  const asks = timed && counts === 'minutes' ? CARDIO[kindOfExercise(exercise.name)] : { distance: false, incline: false }
+  const wide = asks.distance || asks.incline
+  const lastTime = wide ? previous.filter((s) => !s.isWarmup) : []
+
   let working = 0
   const labels = new Map(sets.map((s) => [s.id, s.isWarmup ? 'W' : String(++working)]))
 
@@ -82,7 +93,7 @@ export function ExerciseCard(props: ExerciseCardProps) {
       return
     }
     setNeedsReps(null)
-    await updateSet(s.id, { done: true, kg: s.kg ?? 0, completedAt: Date.now() })
+    await updateSet(s.id, { done: true, kg: timed ? 0 : (s.kg ?? 0), completedAt: Date.now() })
     haptic()
     onTicked(s)
   }
@@ -102,7 +113,7 @@ export function ExerciseCard(props: ExerciseCardProps) {
           </h2>
           <p className="text-[13px] font-bold text-muted">
             {MUSCLE_LABEL[exercise.muscle]} · {EQUIPMENT_LABEL[exercise.equipment]} ·{' '}
-            <span className="num">{formatTarget(target)}</span>
+            <span className="num">{formatTarget(target, counts)}</span>
           </p>
         </div>
         <IconButton
@@ -203,22 +214,34 @@ export function ExerciseCard(props: ExerciseCardProps) {
 
       {suggestion && <SuggestionPanel workoutId={workoutId} exerciseId={exercise.id} sets={sets} previous={previous} suggestion={suggestion} />}
 
+      {lastTime.length > 0 && (
+        <p className="num mt-3 text-[14px] font-semibold text-muted">
+          Last time: {lastTime.map((s) => [formatSet(null, s.reps, unit, counts), cardioExtras(s, lengthUnit)].filter(Boolean).join(' · ')).join(', ')}
+        </p>
+      )}
+
       <table className="mt-3 w-full table-fixed border-separate border-spacing-y-1">
         <colgroup>
           <col className="w-10" />
-          <col />
-          <col className="w-[74px]" />
-          <col className="w-[58px]" />
+          {!wide && <col />}
+          {!timed && <col className="w-[74px]" />}
+          <col className={wide ? undefined : timed ? 'w-[74px]' : 'w-[58px]'} />
+          {asks.distance && <col />}
+          {asks.incline && <col />}
           <col className="w-12" />
         </colgroup>
         <thead>
           <tr className="text-[11px] font-extrabold uppercase tracking-[0.08em] text-faint">
             <th scope="col">Set</th>
-            <th scope="col" className="pl-2 text-left">
-              Previous
-            </th>
-            <th scope="col">{typedUnit}</th>
-            <th scope="col">Reps</th>
+            {!wide && (
+              <th scope="col" className="pl-2 text-left">
+                Previous
+              </th>
+            )}
+            {!timed && <th scope="col">{typedUnit}</th>}
+            <th scope="col">{COUNT_HEAD[counts]}</th>
+            {asks.distance && <th scope="col">{distanceUnit(lengthUnit)}</th>}
+            {asks.incline && <th scope="col">Incline %</th>}
             <th scope="col">
               <span className="sr-only">Done</span>
               <Check size={14} className="mx-auto" aria-hidden="true" />
@@ -247,39 +270,43 @@ export function ExerciseCard(props: ExerciseCardProps) {
                     {label}
                   </button>
                 </td>
-                <td className={cx(cell, 'pl-2')}>
-                  <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                    <span className="num truncate text-[14px] font-semibold text-muted">
-                      {prev ? formatSet(prev.kg, prev.reps, unit) : '—'}
-                    </span>
-                    {pr && (
-                      <span
-                        className="rounded-full bg-flame px-1.5 py-px text-[10px] font-extrabold uppercase tracking-[0.06em] text-on-accent"
-                        title={pr.includes('e1rm') ? 'Best estimated 1RM ever' : 'Heaviest for these reps'}
-                      >
-                        PR<span className="sr-only">: personal record</span>
+                {!wide && (
+                  <td className={cx(cell, 'pl-2')}>
+                    <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                      <span className="num truncate text-[14px] font-semibold text-muted">
+                        {prev ? formatSet(timed ? null : prev.kg, prev.reps, unit, counts) : '—'}
                       </span>
-                    )}
-                  </span>
-                </td>
-                <td className={cx(cell, 'px-0.5')}>
-                  <SetValueInput
-                    label={`${name} weight (${typedUnit})`}
-                    value={s.kg}
-                    decimals
-                    done={s.done}
-                    placeholder="0"
-                    format={(kg) => formatWeightValue(kg, unit)}
-                    onValue={(v) => void updateSet(s.id, { kg: v === null ? null : weightToKg(v, unit) })}
-                  />
-                </td>
+                      {pr && (
+                        <span
+                          className="rounded-full bg-flame px-1.5 py-px text-[10px] font-extrabold uppercase tracking-[0.06em] text-on-accent"
+                          title={pr.includes('e1rm') ? 'Best estimated 1RM ever' : 'Heaviest for these reps'}
+                        >
+                          PR<span className="sr-only">: personal record</span>
+                        </span>
+                      )}
+                    </span>
+                  </td>
+                )}
+                {!timed && (
+                  <td className={cx(cell, 'px-0.5')}>
+                    <SetValueInput
+                      label={`${name} weight (${typedUnit})`}
+                      value={s.kg}
+                      decimals
+                      done={s.done}
+                      placeholder="0"
+                      format={(kg) => formatWeightValue(kg, unit)}
+                      onValue={(v) => void updateSet(s.id, { kg: v === null ? null : weightToKg(v, unit) })}
+                    />
+                  </td>
+                )}
                 <td className={cx(cell, 'px-0.5')}>
                   <SetValueInput
                     ref={(el) => {
                       if (el) repsRefs.current.set(s.id, el)
                       else repsRefs.current.delete(s.id)
                     }}
-                    label={`${name} reps`}
+                    label={`${name} ${counts}`}
                     value={s.reps}
                     decimals={false}
                     done={s.done}
@@ -291,6 +318,32 @@ export function ExerciseCard(props: ExerciseCardProps) {
                     }}
                   />
                 </td>
+                {asks.distance && (
+                  <td className={cx(cell, 'px-0.5')}>
+                    <SetValueInput
+                      label={`${name} distance (${distanceUnit(lengthUnit)})`}
+                      value={s.km ?? null}
+                      decimals
+                      done={s.done}
+                      placeholder="–"
+                      format={(km) => String(distanceFromKm(km, lengthUnit))}
+                      onValue={(v) => void updateSet(s.id, { km: v ? distanceToKm(v, lengthUnit) : undefined })}
+                    />
+                  </td>
+                )}
+                {asks.incline && (
+                  <td className={cx(cell, 'px-0.5')}>
+                    <SetValueInput
+                      label={`${name} incline (%)`}
+                      value={s.incline ?? null}
+                      decimals
+                      done={s.done}
+                      placeholder="–"
+                      format={String}
+                      onValue={(v) => void updateSet(s.id, { incline: v || undefined })}
+                    />
+                  </td>
+                )}
                 <td className={cx(cell, 'rounded-r-btn-sm pl-1')}>
                   <button
                     type="button"
@@ -312,7 +365,7 @@ export function ExerciseCard(props: ExerciseCardProps) {
       </table>
       {needsReps && (
         <p role="alert" className="mt-1 text-[13px] font-semibold text-danger">
-          Enter reps before ticking the set.
+          Enter {counts === 'reps' ? 'reps' : `the ${counts}`} before ticking the set.
         </p>
       )}
 

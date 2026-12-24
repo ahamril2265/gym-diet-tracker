@@ -3,12 +3,13 @@ import { withTotals } from '../lib/calc/load'
 import type { RecapData } from '../lib/calc/recap'
 import { ROTATION_MAX_REST } from '../lib/calc/rotation'
 import { toISODate } from '../lib/date'
+import { loadCardio } from './cardio'
 import { db } from './db'
 import type { ISODate } from './types'
 
 /** Everything the weekly recap needs, read in one go. `null` before onboarding. */
 export async function loadRecapData(today: ISODate = toISODate()): Promise<RecapData | null> {
-  return db.transaction('r', [db.profile, db.settings, db.workouts, db.sets, db.exercises, db.splits, db.foodLogs, db.bodyWeights], async () => {
+  return db.transaction('r', [db.profile, db.settings, db.workouts, db.sets, db.exercises, db.splits, db.foodLogs, db.bodyWeights, db.cardio], async () => {
     const [profile, settings] = await Promise.all([db.profile.get('me'), db.settings.get('app')])
     if (!profile || !settings) return null
     const workouts = await db.workouts.filter((w) => w.endedAt !== null).toArray()
@@ -24,6 +25,8 @@ export async function loadRecapData(today: ISODate = toISODate()): Promise<Recap
       exercises,
       foodDays: [...protein].map(([date, p]) => ({ date, protein: p })),
       bodyWeights: await db.bodyWeights.toArray(),
+      cardio: await loadCardio(),
+      cardioGoal: settings.cardioGoalMin,
       proteinTarget: resolveTargets(profile, settings).targets.protein,
       streakRule: split?.mode === 'rotation' ? { maxRest: ROTATION_MAX_REST } : { schedule: split?.schedule ?? null },
     }

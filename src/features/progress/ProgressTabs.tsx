@@ -1,15 +1,16 @@
 import { Link } from 'react-router'
 import { cx } from '../../components/cx'
 
-export type ProgressView = 'strength' | 'body' | 'nutrition'
+export type ProgressView = 'strength' | 'cardio' | 'body' | 'nutrition'
 
 const TABS: { view: ProgressView; label: string; to: string }[] = [
   { view: 'strength', label: 'Strength', to: '/progress' },
+  { view: 'cardio', label: 'Cardio', to: '/progress/cardio' },
   { view: 'body', label: 'Body', to: '/progress/body' },
   { view: 'nutrition', label: 'Nutrition', to: '/progress?view=nutrition' },
 ]
 
-/** Strength | Body | Nutrition segmented control (navigation links, so each view has its own URL). */
+/** Strength | Cardio | Body | Nutrition segmented control (navigation links, so each view has its own URL). */
 export function ProgressTabs({ current }: { current: ProgressView }) {
   return (
     <nav aria-label="Progress sections" className="flex rounded-btn border border-border bg-surface p-1">

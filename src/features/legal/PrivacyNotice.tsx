@@ -41,7 +41,7 @@ export function PrivacyNotice() {
       <H>What the app stores, and where</H>
       <p>
         Everything you enter stays in this browser’s storage on this device: your profile (name, sex, age, height,
-        weight, activity, goal), workouts, food log, weigh-ins, body measurements, progress photos, routines,
+        weight, activity, goal), workouts, cardio, food log, weigh-ins, body measurements, progress photos, routines,
         reminders, settings and your Gemini API key. We, the developer, cannot see any of it. It stays until you delete
         it.
       </p>
@@ -86,8 +86,8 @@ export function PrivacyNotice() {
           phone only when you tap Share, and go only to the app you pick.
         </li>
         <li>
-          <strong>Weekly recap pictures you share</strong> show your name and that week’s workouts, records, streak
-          and protein days. Your body weight is left out unless you switch it on for that picture. They’re made and
+          <strong>Weekly recap pictures you share</strong> show your name and that week’s workouts, cardio
+          minutes, records, streak and protein days. Your body weight is left out unless you switch it on for that picture. They’re made and
           shared the same way.
         </li>
         <li>
@@ -152,7 +152,7 @@ export function PrivacyNotice() {
 
       <H>Consumer health data (Washington, Nevada and similar US laws)</H>
       <p>
-        The consumer health data involved is what you enter (diet, weight, measurements, body photos, workouts). It’s
+        The consumer health data involved is what you enter (diet, weight, measurements, body photos, workouts, cardio). It’s
         used only to show your logs, targets and progress on your device. It’s shared only with Google, only for the
         meal and label photos you choose to scan and only with your consent. You can access, delete and withdraw consent
         as described above.

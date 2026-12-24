@@ -1,6 +1,7 @@
 import Dexie, { type EntityTable } from 'dexie'
 import type {
   BodyWeight,
+  CardioLog,
   Exercise,
   Food,
   FoodLog,
@@ -29,6 +30,7 @@ export type AppDB = Dexie & {
   measurements: EntityTable<Measurement, 'id'>
   photos: EntityTable<ProgressPhoto, 'id'>
   water: EntityTable<WaterLog, 'date'>
+  cardio: EntityTable<CardioLog, 'id'>
 }
 
 export const DB_NAME = 'gym-diet-tracker'
@@ -51,6 +53,7 @@ export function createDb(name = DB_NAME): AppDB {
     photos: 'id, date, pose',
     water: 'date',
   })
+  db.version(2).stores({ cardio: 'id, date' })
   return db
 }
 
