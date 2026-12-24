@@ -9,7 +9,7 @@ import { waterVsGoal } from '../../lib/water'
 import { WeightSheet } from '../body/WeightSheet'
 import { WaterSheet } from './WaterSheet'
 
-const tile = 'flex h-[112px] w-full flex-col justify-between rounded-card border border-border bg-surface p-3 text-left active:bg-surface-2'
+const tile = 'flex h-[112px] w-full flex-col justify-between rounded-card border border-border bg-surface p-3 text-left transition-[background-color,transform] duration-200 ease-liquid active:scale-[0.97] active:bg-surface-2'
 
 export function QuickTiles({ unit, waterGoal }: { unit: WeightUnit; waterGoal: number }) {
   const today = toISODate()

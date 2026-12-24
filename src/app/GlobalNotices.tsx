@@ -8,6 +8,8 @@ export function describeFailure(reason: unknown): string | null {
   const name = (reason as { name?: string })?.name
   const inner = (reason as { inner?: { name?: string } })?.inner?.name // Dexie wraps the IndexedDB error
   if (name === 'AbortError' && !inner) return null // cancelled on purpose
+  // A screen animation cut short, e.g. by the app going to the background. The screen still changed.
+  if (/^Transition was /.test((reason as { message?: string })?.message ?? '')) return null
   if (name === 'QuotaExceededError' || inner === 'QuotaExceededError') {
     return 'Your phone is out of space for this app. Free up storage, or back up and delete old progress photos.'
   }
@@ -48,7 +50,7 @@ export function GlobalNotices() {
   return (
     <div className="pointer-events-none fixed inset-x-0 top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top))+8px)] z-50 mx-auto flex max-w-app flex-col gap-2 px-4">
       {!online && !offlineDismissed && (
-        <div role="status" className="pointer-events-auto flex items-center gap-2 rounded-card border border-border bg-surface-2 py-1.5 pl-3 pr-1 shadow-lg shadow-black/40">
+        <div role="status" className="enter pointer-events-auto flex items-center gap-2 rounded-card border border-border bg-surface-2 py-1.5 pl-3 pr-1 shadow-lg shadow-black/40">
           <CloudOff size={18} className="shrink-0 text-water" aria-hidden="true" />
           <p className="min-w-0 flex-1 text-[13px] font-semibold">Offline — everything works except AI scans and new barcode lookups.</p>
           <IconButton label="Dismiss offline notice" variant="ghost" onClick={() => setOfflineDismissed(true)}>
@@ -57,7 +59,7 @@ export function GlobalNotices() {
         </div>
       )}
       {failure && (
-        <div role="alert" className="pointer-events-auto flex items-center gap-2 rounded-card border border-danger/50 bg-surface-2 py-1.5 pl-3 pr-1 shadow-lg shadow-black/40">
+        <div role="alert" className="enter pointer-events-auto flex items-center gap-2 rounded-card border border-danger/50 bg-surface-2 py-1.5 pl-3 pr-1 shadow-lg shadow-black/40">
           <TriangleAlert size={18} className="shrink-0 text-danger" aria-hidden="true" />
           <p className="min-w-0 flex-1 text-[13px] font-semibold">{failure}</p>
           <IconButton label="Dismiss" variant="ghost" onClick={() => setFailure(null)}>

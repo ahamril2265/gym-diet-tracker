@@ -14,8 +14,8 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
       <span className={cx('relative h-7 w-12 rounded-full border transition-colors', checked ? 'border-accent bg-accent' : 'border-border bg-surface-2')}>
         <span
           className={cx(
-            'absolute top-1/2 h-5 w-5 -translate-y-1/2 rounded-full transition-[left]',
-            checked ? 'left-[24px] bg-on-accent' : 'left-[3px] bg-faint',
+            'absolute left-[3px] top-1/2 h-5 w-5 -translate-y-1/2 rounded-full transition-[transform,background-color] duration-300 ease-spring',
+            checked ? 'translate-x-[21px] bg-on-accent' : 'bg-faint',
           )}
         />
       </span>

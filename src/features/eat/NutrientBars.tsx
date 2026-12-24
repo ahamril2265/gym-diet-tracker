@@ -1,4 +1,5 @@
 import { cx } from '../../components/cx'
+import { BarFill } from '../../components/Meter'
 import type { FoodLog, Sex } from '../../db/types'
 import { formatNutrient, NUTRIENT_INFO, nutrientNumber, nutrientTargets, sumNutrients, type NutrientTracking } from '../../lib/nutrients'
 
@@ -18,7 +19,6 @@ export function NutrientBars({ logs, tracking, sex }: { logs: FoodLog[]; trackin
         const eaten = total[key]
         const target = targets[key]
         const over = info.goal === 'atMost' && eaten > target
-        const pct = target > 0 ? Math.min(100, (eaten / target) * 100) : 0
         const unknown = logs.length > 0 ? missing[key] : 0
         return (
           <div key={key} className="min-w-0">
@@ -40,7 +40,7 @@ export function NutrientBars({ logs, tracking, sex }: { logs: FoodLog[]; trackin
               aria-valuemax={target}
               aria-valuenow={eaten}
             >
-              <div className={cx('h-full rounded-full transition-[width] duration-500', over ? 'bg-flame' : 'bg-accent')} style={{ width: `${pct}%` }} />
+              <BarFill part={target > 0 ? eaten / target : 0} className={over ? 'bg-flame' : 'bg-accent'} />
             </div>
             {unknown > 0 && (
               <p className="mt-0.5 text-[11px] text-faint">

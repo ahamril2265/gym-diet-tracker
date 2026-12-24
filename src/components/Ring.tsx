@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { cx } from './cx'
 
 export interface RingProps {
@@ -29,7 +29,8 @@ export function Ring({ progress, size = 124, stroke = 11, colorClass = 'stroke-a
           strokeLinecap="round"
           strokeDasharray={c}
           strokeDashoffset={c * (1 - p)}
-          className={cx(colorClass, 'transition-[stroke-dashoffset] duration-500')}
+          className={cx(colorClass, 'ring-fill')}
+          style={{ '--ring': c } as CSSProperties}
         />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">{children}</div>

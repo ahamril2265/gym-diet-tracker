@@ -4,6 +4,7 @@ import { db } from '../db/db'
 import { FullScreenLayout, TabLayout } from './AppLayout'
 import { GlobalNotices } from './GlobalNotices'
 import { RouteError } from './RouteError'
+import { withPageMotion } from './pageMotion'
 import { isNativeApp } from '../native/platform'
 import { UpdatePrompt } from './UpdatePrompt'
 
@@ -39,7 +40,7 @@ function BootFallback() {
   return <div className="min-h-dvh bg-bg" aria-busy="true" />
 }
 
-export const router = createBrowserRouter([
+export const router = withPageMotion(createBrowserRouter([
   {
     Component: Root,
     HydrateFallback: BootFallback,
@@ -104,4 +105,4 @@ export const router = createBrowserRouter([
       { path: '*', loader: () => redirect('/') },
     ],
   },
-])
+]))

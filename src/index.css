@@ -3,6 +3,11 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    --ease-liquid: cubic-bezier(0.32, 0.72, 0, 1);
+    --ease-spring: cubic-bezier(0.34, 1.5, 0.64, 1);
+  }
+
   html {
     background-color: theme('colors.bg');
     -webkit-tap-highlight-color: transparent;
@@ -51,7 +56,8 @@
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
-    *::after {
+    *::after,
+    *::backdrop {
       animation-duration: 0.01ms !important;
       transition-duration: 0.01ms !important;
     }
@@ -88,24 +94,9 @@
 
   /* Bottom sheet on native <dialog> */
   .sheet {
-    @apply m-0 mt-auto w-full max-w-app rounded-t-card-lg border border-b-0 border-border bg-surface p-0 text-fg;
+    @apply fixed inset-0 m-0 mt-auto h-fit w-full max-w-app rounded-t-card-lg border border-b-0 border-border bg-surface p-0 text-fg;
     margin-inline: auto;
     max-height: 88dvh;
-  }
-
-  .sheet[open] {
-    animation: sheet-up 180ms ease-out;
-  }
-
-  .sheet::backdrop {
-    background: rgb(0 0 0 / 0.6);
-  }
-
-  @keyframes sheet-up {
-    from {
-      transform: translateY(24px);
-      opacity: 0.6;
-    }
   }
 }
 
@@ -124,6 +115,278 @@
 
   .no-scrollbar::-webkit-scrollbar {
     display: none;
+  }
+}
+
+/* ---- Movement -------------------------------------------------------------------------------------------------
+   Transform and opacity only, so the phone's graphics chip does the work. Browsers without these features just
+   switch at once, and so does a phone with animations turned off. */
+
+/* A sheet slides up when it opens and down when it closes. While closing it's already gone for taps. */
+.sheet {
+  transform: translateY(100%);
+  transition: transform 300ms var(--ease-liquid), overlay 300ms allow-discrete, display 300ms allow-discrete;
+}
+
+.sheet[open] {
+  transform: none;
+}
+
+.sheet:not([open]),
+.sheet:not([open])::backdrop {
+  pointer-events: none;
+}
+
+.sheet::backdrop {
+  background: rgb(0 0 0 / 0.6);
+  opacity: 0;
+  transition: opacity 300ms ease-out, overlay 300ms allow-discrete, display 300ms allow-discrete;
+}
+
+.sheet[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  .sheet[open] {
+    transform: translateY(100%);
+  }
+
+  .sheet[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+/* Bars and rings fill up when they appear, and flow to new values. */
+.bar-fill {
+  transform: translateX(calc(var(--fill) - 100%));
+  transition: transform 700ms var(--ease-liquid), background-color 200ms;
+}
+
+.ring-fill {
+  transition: stroke-dashoffset 800ms var(--ease-liquid);
+}
+
+@starting-style {
+  .bar-fill {
+    transform: translateX(-100%);
+  }
+
+  .ring-fill {
+    stroke-dashoffset: var(--ring);
+  }
+}
+
+/* Messages and the rest timer float into place. */
+.enter {
+  transition: opacity 260ms ease-out, transform 360ms var(--ease-liquid);
+}
+
+@starting-style {
+  .enter {
+    opacity: 0;
+    transform: translateY(16px) scale(0.97);
+  }
+}
+
+/* Screens. data-motion is where the new one comes from (src/app/pageMotion.ts); the tab bar stays put. */
+.vt-tabbar {
+  view-transition-name: tabbar;
+}
+
+.vt-tab-tip {
+  view-transition-name: tab-tip;
+}
+
+:root[data-progress-tabs] .vt-tabs-box {
+  view-transition-name: tabs-box;
+}
+
+:root[data-progress-tabs] .vt-tabs-pill {
+  view-transition-name: tabs-pill;
+}
+
+:root[data-progress-tabs] .vt-tabs-labels {
+  view-transition-name: tabs-labels;
+}
+
+::view-transition {
+  background: theme('colors.bg');
+  pointer-events: none;
+}
+
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: 320ms;
+  animation-timing-function: var(--ease-liquid);
+  animation-fill-mode: both;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  mix-blend-mode: normal;
+}
+
+:root[data-motion='right']::view-transition-old(root) {
+  animation-name: page-fade-out, page-to-left;
+}
+
+:root[data-motion='right']::view-transition-new(root) {
+  animation-name: page-fade-in, page-from-right;
+}
+
+:root[data-motion='left']::view-transition-old(root) {
+  animation-name: page-fade-out, page-to-right;
+}
+
+:root[data-motion='left']::view-transition-new(root) {
+  animation-name: page-fade-in, page-from-left;
+}
+
+:root[data-motion='up']::view-transition-old(root) {
+  animation-name: page-fade-out, page-shrink;
+}
+
+:root[data-motion='up']::view-transition-new(root) {
+  animation-name: page-fade-in, page-from-below;
+}
+
+/* The one that drops away is on top. */
+:root[data-motion='down']::view-transition-old(root) {
+  z-index: 1;
+  animation-name: page-fade-out, page-to-below;
+}
+
+:root[data-motion='down']::view-transition-new(root) {
+  animation-name: page-fade-in, page-grow;
+}
+
+/* Only the old one fades, so the background never shows through. */
+:root[data-motion='fade']::view-transition-old(root) {
+  z-index: 1;
+  animation-timing-function: ease-in-out;
+}
+
+:root[data-motion='fade']::view-transition-new(root) {
+  animation: none;
+}
+
+:root[data-motion='still']::view-transition-group(*),
+:root[data-motion='still']::view-transition-new(*) {
+  animation: none;
+}
+
+:root[data-motion='still']::view-transition-old(*) {
+  display: none;
+}
+
+/* The tab bar slides away for full-screen screens, taking its tip along. */
+::view-transition-old(tabbar):only-child,
+::view-transition-old(tab-tip):only-child {
+  animation-name: bar-away;
+}
+
+::view-transition-new(tabbar):only-child,
+::view-transition-new(tab-tip):only-child {
+  animation-name: bar-back;
+}
+
+/* The highlight stretches like a drop while it glides. */
+::view-transition-image-pair(tab-tip) {
+  animation: tip-stretch 320ms ease-in-out both;
+}
+
+/* The old one is gone before the new one shows, so their words don't mix. */
+@keyframes page-fade-out {
+  30%,
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes page-fade-in {
+  from,
+  20% {
+    opacity: 0;
+  }
+  70% {
+    opacity: 1;
+  }
+}
+
+@keyframes page-to-left {
+  to {
+    transform: translateX(-14%);
+  }
+}
+
+@keyframes page-from-right {
+  from {
+    transform: translateX(24%);
+  }
+}
+
+@keyframes page-to-right {
+  to {
+    transform: translateX(14%);
+  }
+}
+
+@keyframes page-from-left {
+  from {
+    transform: translateX(-24%);
+  }
+}
+
+@keyframes page-from-below {
+  from {
+    transform: translateY(16%);
+  }
+}
+
+@keyframes page-to-below {
+  to {
+    transform: translateY(16%);
+  }
+}
+
+@keyframes page-shrink {
+  to {
+    transform: scale(0.95);
+  }
+}
+
+@keyframes page-grow {
+  from {
+    transform: scale(0.95);
+  }
+}
+
+@keyframes bar-away {
+  to {
+    transform: translateY(130px);
+  }
+}
+
+@keyframes bar-back {
+  from {
+    transform: translateY(130px);
+  }
+}
+
+@keyframes tip-stretch {
+  50% {
+    transform: scaleX(1.9);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-image-pair(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }
 

@@ -1,4 +1,5 @@
 import { cx } from './cx'
+import { BarFill } from './Meter'
 
 export type MacroKey = 'protein' | 'carbs' | 'fat'
 
@@ -16,7 +17,6 @@ export interface MacroBarProps {
 
 export function MacroBar({ macro, eaten, target }: MacroBarProps) {
   const m = MACRO[macro]
-  const pct = target > 0 ? Math.min(100, (eaten / target) * 100) : 0
   return (
     <div className="min-w-0">
       <div className="flex items-baseline justify-between gap-2">
@@ -34,7 +34,7 @@ export function MacroBar({ macro, eaten, target }: MacroBarProps) {
         aria-valuemax={Math.round(target)}
         aria-valuenow={Math.round(eaten)}
       >
-        <div className={cx('h-full rounded-full transition-[width] duration-500', m.bar)} style={{ width: `${pct}%` }} />
+        <BarFill part={target > 0 ? eaten / target : 0} className={m.bar} />
       </div>
     </div>
   )

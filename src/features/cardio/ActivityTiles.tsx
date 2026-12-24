@@ -10,7 +10,7 @@ import { toISODate } from '../../lib/date'
 import { CardioSheet } from './CardioSheet'
 import { useCardio, useSteps } from './useCardio'
 
-const tile = 'flex min-w-0 flex-col gap-2 rounded-card border border-border bg-surface p-3 text-left active:bg-surface-2'
+const tile = 'flex min-w-0 flex-col gap-2 rounded-card border border-border bg-surface p-3 text-left transition-[background-color,transform] duration-200 ease-liquid active:scale-[0.97] active:bg-surface-2'
 
 /** Today: this week's cardio (tap to log some) and, with Health Connect linked, today's steps. */
 export function ActivityTiles({ settings }: { settings: Settings }) {

@@ -14,7 +14,7 @@ export function TabBar() {
   return (
     <nav
       aria-label="Main"
-      className="pb-safe fixed bottom-0 left-1/2 z-30 h-tabbar w-full max-w-app -translate-x-1/2 border-t border-divider bg-tabbar"
+      className="vt-tabbar pb-safe fixed bottom-0 left-1/2 z-30 h-tabbar w-full max-w-app -translate-x-1/2 border-t border-divider bg-tabbar"
     >
       <ul className="flex h-full items-stretch">
         {TABS.map(({ to, label, icon: Icon, end }) => (
@@ -31,8 +31,8 @@ export function TabBar() {
             >
               {({ isActive }) => (
                 <>
-                  {/* Crimson "flame tip" over the gold active tab */}
-                  {isActive && <span aria-hidden="true" className="absolute top-0 h-[3px] w-8 rounded-b-full bg-flame" />}
+                  {/* Crimson "flame tip" over the gold active tab; it glides from tab to tab */}
+                  {isActive && <span aria-hidden="true" className="vt-tab-tip absolute top-0 h-[3px] w-8 rounded-b-full bg-flame" />}
                   <Icon size={24} strokeWidth={2} aria-hidden="true" />
                   <span>{label}</span>
                 </>

@@ -351,11 +351,11 @@ export function ExerciseCard(props: ExerciseCardProps) {
                     aria-pressed={s.done}
                     onClick={() => void toggle(s)}
                     className={cx(
-                      'flex h-11 w-11 items-center justify-center rounded-btn-sm border transition-colors',
+                      'flex h-11 w-11 items-center justify-center rounded-btn-sm border transition-[background-color,border-color,transform] duration-200 ease-liquid active:scale-90',
                       s.done ? 'border-accent bg-accent text-on-accent' : 'border-border bg-surface-2 text-faint active:bg-border',
                     )}
                   >
-                    <Check size={20} strokeWidth={3} aria-hidden="true" />
+                    <Check size={20} strokeWidth={3} className={cx('transition-transform duration-300 ease-spring', !s.done && 'scale-75')} aria-hidden="true" />
                   </button>
                 </td>
               </tr>

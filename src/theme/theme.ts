@@ -1,3 +1,4 @@
+import { canAnimate, setMotion } from '../lib/viewTransition'
 import { PALETTES, THEME_IDS, type Palette, type ThemeId } from './palettes'
 
 export interface ThemePref {
@@ -38,6 +39,8 @@ export function pickTheme(pref: ThemePref, id: ThemeId): ThemePref {
 const phoneLight = () => window.matchMedia('(prefers-color-scheme: light)')
 const listeners = new Set<() => void>()
 let pref = DEFAULT_THEME
+/** The theme being faded to, until it shows. */
+let coming: ThemeId | null = null
 
 export function currentTheme(): ThemeId {
   const id = globalThis.document?.documentElement.dataset.theme
@@ -58,20 +61,31 @@ export function applyTheme(next: ThemePref) {
   pref = next
   const id = resolveTheme(pref, phoneLight().matches)
   const root = document.documentElement
-  if (root.dataset.theme !== id) {
-    // Everything changes at once: parts that fade between colours would lag behind the rest.
-    root.classList.add('no-transitions')
-    root.dataset.theme = id
-    void root.offsetHeight
-    root.classList.remove('no-transitions')
-  }
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', PALETTES[id].bg)
   try {
     localStorage.setItem(THEME_KEY, JSON.stringify(pref))
   } catch {
     // No storage: the theme still applies, just a moment later at the next launch.
   }
-  for (const fn of listeners) fn()
+  const show = () => {
+    coming = null
+    if (root.dataset.theme !== id) {
+      // Everything changes at once: parts that fade between colours would lag behind the rest.
+      root.classList.add('no-transitions')
+      root.dataset.theme = id
+      void root.offsetHeight
+      root.classList.remove('no-transitions')
+    }
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', PALETTES[id].bg)
+    for (const fn of listeners) fn()
+  }
+  if ((coming ?? root.dataset.theme) === id) {
+    if (!coming) show()
+  } else if (canAnimate()) {
+    // The whole screen fades from one theme to the other.
+    coming = id
+    setMotion('fade')
+    document.startViewTransition(show)
+  } else show()
 }
 
 /** Follows the phone switching between light and dark while the app is open, or since it was last in front. */

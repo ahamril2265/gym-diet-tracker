@@ -34,6 +34,12 @@ export default {
       minWidth: {
         touch: '44px',
       },
+      transitionTimingFunction: {
+        // Quick to start, soft to land: screens, sheets and bars.
+        liquid: 'var(--ease-liquid)',
+        // Goes slightly past and settles: ticks and switches.
+        spring: 'var(--ease-spring)',
+      },
       keyframes: {
         shimmer: {
           '0%': { opacity: '0.55' },

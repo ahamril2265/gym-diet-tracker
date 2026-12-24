@@ -17,12 +17,12 @@ export function RestTimerCard({ workoutId }: { workoutId: string }) {
   if (!visible) return null
 
   const left = remainingMs(state, now)
-  const pct = state.done ? 0 : Math.min(100, (left / state.totalMs) * 100)
+  const gone = state.done ? 1 : Math.max(0, 1 - left / state.totalMs)
 
   return (
     <section
       aria-label="Rest timer"
-      className="sticky top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top))+60px)] z-20 rounded-card border-2 border-accent bg-surface p-4 shadow-lg shadow-black/40"
+      className="enter sticky top-[calc(var(--safe-area-inset-top,env(safe-area-inset-top))+60px)] z-20 rounded-card border-2 border-accent bg-surface p-4 shadow-lg shadow-black/40"
     >
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
@@ -58,7 +58,8 @@ export function RestTimerCard({ workoutId }: { workoutId: string }) {
         </IconButton>
       </div>
       <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface-2" aria-hidden="true">
-        <div className="h-full rounded-full bg-accent transition-[width] duration-1000 ease-linear" style={{ width: `${pct}%` }} />
+        {/* Moves all the time while resting: transform only, to go easy on the battery. */}
+        <div className="h-full rounded-full bg-accent transition-transform duration-1000 ease-linear" style={{ transform: `translateX(-${gone * 100}%)` }} />
       </div>
       {/* Announce only the end, not every second. */}
       <p className="sr-only" aria-live="assertive">

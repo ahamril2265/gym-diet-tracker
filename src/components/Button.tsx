@@ -20,7 +20,7 @@ const sizeClass: Record<ButtonSize, string> = {
 
 function buttonClass(variant: ButtonVariant, size: ButtonSize, block: boolean, className?: string) {
   return cx(
-    'inline-flex min-w-touch select-none items-center justify-center gap-2 font-bold transition-[filter,background-color] disabled:cursor-not-allowed disabled:opacity-50',
+    'inline-flex min-w-touch select-none items-center justify-center gap-2 font-bold transition-[filter,background-color,transform] duration-200 ease-liquid active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50',
     variantClass[variant],
     sizeClass[size],
     block && 'w-full',
@@ -80,7 +80,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
       aria-label={label}
       title={label}
       className={cx(
-        'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-btn-sm transition-colors disabled:opacity-50',
+        'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-btn-sm transition-[background-color,transform] duration-200 ease-liquid active:scale-90 disabled:opacity-50',
         variant === 'surface' && 'border border-border bg-surface-2 text-fg active:bg-border',
         variant === 'ghost' && 'text-fg active:bg-surface-2',
         variant === 'accent' && 'bg-accent text-on-accent',
