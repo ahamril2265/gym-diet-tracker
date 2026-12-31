@@ -76,6 +76,31 @@ export function pairsOf(items: SplitExercise[]): Pair[] {
 
 export const pairWith = (pairs: Pair[] | undefined, exerciseId: string): Pair | undefined => pairs?.find((p) => p.includes(exerciseId))
 
+/** Exercises left in a workout as blocks that move together: a superset, or one exercise. */
+export function sessionBlocks(left: string[], pairs: Pair[] | undefined): string[][] {
+  const blocks: string[][] = []
+  for (const id of left) {
+    if (blocks.some((b) => b.includes(id))) continue
+    const partner = pairWith(pairs, id)?.find((x) => x !== id)
+    blocks.push(partner && left.includes(partner) ? [id, partner] : [id])
+  }
+  return blocks
+}
+
+/**
+ * The workout's exercise order after moving one (with its superset partner) a place up or down, or to the end, among
+ * the ones `left`. The others keep their places.
+ */
+export function moveInSession(order: string[], left: string[], pairs: Pair[] | undefined, id: string, to: -1 | 1 | 'end'): string[] {
+  const blocks = sessionBlocks(order.filter((x) => left.includes(x)), pairs)
+  const from = blocks.findIndex((b) => b.includes(id))
+  const at = to === 'end' ? blocks.length - 1 : from + to
+  if (from === -1 || at < 0 || at >= blocks.length) return order
+  blocks.splice(at, 0, ...blocks.splice(from, 1))
+  const moved = blocks.flat()
+  return order.map((x) => (left.includes(x) ? moved.shift()! : x))
+}
+
 /** Working sets ticked so far, and whether any are left. */
 export interface Progress {
   done: number

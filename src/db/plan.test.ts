@@ -11,11 +11,13 @@ import {
   setCurrentRotation,
   setPlanRepeat,
   setRotations,
+  skipRoutine,
   startPlan,
   undoPlanChange,
+  unskipRoutine,
 } from './plan'
 import { SPLIT_TEMPLATES } from './seed/splitTemplates'
-import { applyTemplate, lineUpTemplate, replaceActive, saveSplit } from './splits'
+import { applyTemplate, deleteRoutine, lineUpTemplate, replaceActive, saveSplit, setPlanMode } from './splits'
 import type { Split, SplitDay } from './types'
 import { deleteWorkout, finishWorkout, startWorkout } from './workouts'
 
@@ -66,12 +68,28 @@ describe('counting rotations', () => {
     expect((await active()).rotationsDone).toBe(2)
   })
 
-  it('a skipped last routine does not hold the rotation up, and repeating it does not count twice', async () => {
-    await replaceActive(...plan('a', 4))
-    await train('a1', 'a2', 'a1') // a3 skipped
+  it('counts one when every routine is done, in any order', async () => {
+    await replaceActive(...plan('a', 4, 4))
+    await train('a1', 'a3')
+    expect((await next()).next?.id).toBe('a2') // passed over, so it comes back
+    await train('a2')
+    expect((await next()).next?.id).toBe('a4')
+    expect((await active()).rotationsDone ?? 0).toBe(0)
+    await train('a4')
     expect((await active()).rotationsDone).toBe(1)
-    await train('a2', 'a3', 'a3')
+    // The usual order again.
+    expect((await next()).next?.id).toBe('a1')
+    await train('a4', 'a1', 'a2')
+    expect((await active()).rotationsDone).toBe(1)
+    await train('a3')
     expect((await active()).rotationsDone).toBe(2)
+  })
+
+  it('doing a routine again is a bonus: it neither counts nor changes what is next', async () => {
+    await replaceActive(...plan('a', 4))
+    await train('a1', 'a2', 'a1', 'a2')
+    expect((await active()).rotationsDone ?? 0).toBe(0)
+    expect((await next()).next?.id).toBe('a3')
   })
 
   it('ignores workouts from outside the plan', async () => {
@@ -89,6 +107,55 @@ describe('counting rotations', () => {
     expect((await next()).next?.id).toBe('a3')
   })
 
+  it('a deleted workout has to be done again', async () => {
+    await replaceActive(...plan('a', 4))
+    const id = await train('a1')
+    await train('a2')
+    await deleteWorkout(id)
+    expect((await next()).next?.id).toBe('a1')
+    await train('a1')
+    expect((await next()).next?.id).toBe('a3')
+  })
+
+  it('deleting the workout that completed a rotation does not throw the next one back', async () => {
+    await replaceActive(...plan('a', 4))
+    const id = await train('a1', 'a2', 'a3')
+    await train('a1')
+    await deleteWorkout(id)
+    expect((await active()).rotationsDone).toBe(0)
+    expect((await next()).next?.id).toBe('a2')
+  })
+
+  it('goes on from past workouts for a plan that did not keep track of its rotation', async () => {
+    await replaceActive(...plan('a', 4))
+    await train('a1', 'a2')
+    await db.splits.update('a', { round: undefined }) // as version 1.1 left it
+    expect((await next()).next?.id).toBe('a3')
+    await train('a3')
+    expect((await active()).rotationsDone).toBe(1)
+    await db.splits.update('a', { round: undefined })
+    expect((await next()).next?.id).toBe('a1')
+  })
+
+  it('deleting the only routine left completes the rotation', async () => {
+    await replaceActive(...plan('a', 4))
+    await train('a1', 'a2')
+    await deleteRoutine('a3')
+    expect((await next()).next?.id).toBe('a1')
+    await train('a1')
+    expect((await active()).rotationsDone).toBe(1)
+    expect((await next()).next?.id).toBe('a2')
+  })
+
+  it('after training by weekday, goes on from the last workout', async () => {
+    await replaceActive(...plan('a', null))
+    await train('a3')
+    await setPlanMode('week')
+    await train('a1')
+    await setPlanMode('rotation')
+    expect((await next()).next?.id).toBe('a2')
+  })
+
   it('can be told which rotation you are on', async () => {
     await replaceActive(...plan('a', 4))
     await setCurrentRotation('a', 4)
@@ -103,6 +170,56 @@ describe('counting rotations', () => {
     await train('a1', 'a2', 'a3')
     await saveSplit({ ...split, name: 'Renamed' }, days)
     expect(await active()).toMatchObject({ name: 'Renamed', rotations: 4, rotationsDone: 1 })
+  })
+})
+
+describe('skipping a routine', () => {
+  it('leaves it out of this rotation only', async () => {
+    await replaceActive(...plan('a', 4))
+    await skipRoutine('a2')
+    expect((await next()).routines.map((r) => r.state)).toEqual(['left', 'skipped', 'left'])
+    await train('a1')
+    expect((await next()).next?.id).toBe('a3')
+    await train('a3')
+    expect((await active()).rotationsDone).toBe(1)
+    await train('a1')
+    expect((await next()).next?.id).toBe('a2')
+  })
+
+  it('can be taken back, or done after all', async () => {
+    await replaceActive(...plan('a', 4))
+    await skipRoutine('a1')
+    await unskipRoutine('a1')
+    expect((await next()).next?.id).toBe('a1')
+    await skipRoutine('a1')
+    await train('a1')
+    expect((await next()).routines.map((r) => r.state)).toEqual(['done', 'left', 'left'])
+    await unskipRoutine('a1') // done, so there is nothing to take back
+    expect((await next()).next?.id).toBe('a2')
+  })
+
+  it('skipping the last one left completes the rotation, and starts the next plan if it was the last', async () => {
+    await replaceActive(...plan('a', 2))
+    await lineUp(...plan('b', null))
+    await train('a1', 'a2')
+    await skipRoutine('a3', clock)
+    expect(await active()).toMatchObject({ id: 'a', rotationsDone: 1 })
+    await train('a1', 'a2')
+    await skipRoutine('a3', clock)
+    expect((await active()).id).toBe('b')
+    expect((await settings()).plans.change).toMatchObject({ workoutId: null, from: 'a', to: 'b' })
+    await undoPlanChange()
+    expect(await active()).toMatchObject({ id: 'a', rotations: 3, rotationsDone: 2 })
+    expect((await next()).next?.id).toBe('a1')
+  })
+
+  it('does nothing for a routine that is not in the plan, or by weekday', async () => {
+    await replaceActive(...plan('a', 4))
+    await skipRoutine('zz')
+    await setPlanMode('week')
+    await skipRoutine('a1')
+    await setPlanMode('rotation')
+    expect((await next()).next?.id).toBe('a1')
   })
 })
 

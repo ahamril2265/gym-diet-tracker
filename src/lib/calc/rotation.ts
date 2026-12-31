@@ -1,9 +1,10 @@
-import type { ISODate, Split, SplitDay, Workout } from '../../db/types'
+import type { ISODate, RoundEntry, Split, SplitDay, Workout } from '../../db/types'
 
 /*
  * Rotation plans: routines are done in order (Push → Pull → Legs → Push…) whenever you train, instead of on
- * set weekdays. The next routine is always the one after the last one you finished, so a missed day skips
- * nothing. A plan can end after a number of rotations, when the next plan in line takes over (db/plan.ts).
+ * set weekdays. The order is only a suggestion: any routine can be done first, and the next one is always the
+ * earliest that's still to do. A rotation is complete once each is done or skipped. A plan can end after a number
+ * of rotations, when the next plan in line takes over (db/plan.ts).
  */
 
 /** Untrained days in a row that keep a streak alive in a rotation plan (the user's choice). */
@@ -17,39 +18,59 @@ export const USUAL_ROTATIONS = 4
 
 export const inRotationOrder = (days: SplitDay[]) => [...days].sort((a, b) => a.order - b.order)
 
+export type RoutineState = 'left' | 'done' | 'skipped'
+
 export interface RotationPlan {
   /** The routine to do next, or `null` with no routines. */
   next: SplitDay | null
   /** What was already finished today from the rotation, if anything. */
   doneToday: { name: string } | null
+  /** Every routine in the plan's order, and where it stands in this rotation. */
+  routines: { day: SplitDay; state: RoutineState }[]
 }
+
+/** Whether every routine has been done or skipped. */
+export const roundComplete = (ids: string[], round: RoundEntry[]) => ids.every((id) => round.some((e) => e.dayId === id))
 
 export function planRotation(
   days: SplitDay[],
-  /** Finished workouts (any order); only ones from this rotation's routines count. */
-  finished: Pick<Workout, 'splitDayId' | 'date' | 'startedAt'>[],
+  /** What's done or skipped in this rotation (Split.round). */
+  round: RoundEntry[],
+  /** The last finished workout of this plan. */
+  last: Pick<Workout, 'splitDayId' | 'date'> | undefined,
   today: ISODate,
 ): RotationPlan {
   const ordered = inRotationOrder(days)
-  if (!ordered.length) return { next: null, doneToday: null }
-  const index = new Map(ordered.map((d, i) => [d.id, i]))
-  let last: (typeof finished)[number] | undefined
-  for (const w of finished) {
-    if (w.splitDayId && index.has(w.splitDayId) && (!last || w.startedAt > last.startedAt)) last = w
+  // Complete already (the routines left to do were deleted from the plan): a new rotation starts.
+  const now = roundComplete(ordered.map((d) => d.id), round) ? [] : round
+  const routines = ordered.map((day) => {
+    const entry = now.find((e) => e.dayId === day.id)
+    return { day, state: !entry ? ('left' as const) : entry.workoutId === null ? ('skipped' as const) : ('done' as const) }
+  })
+  return {
+    next: routines.find((r) => r.state === 'left')?.day ?? null,
+    doneToday: last?.date === today ? (ordered.find((d) => d.id === last.splitDayId) ?? null) : null,
+    routines,
   }
-  if (!last) return { next: ordered[0]!, doneToday: null }
-  const i = index.get(last.splitDayId!)!
-  return { next: ordered[(i + 1) % ordered.length]!, doneToday: last.date === today ? ordered[i]! : null }
 }
 
 /**
- * Whether finishing routine `i` ends a rotation. `prev` is the routine finished before it (`null` = none yet).
- * The last routine ends it. If the last one was skipped, starting again from an earlier routine does.
+ * Where a rotation stands for a plan that didn't keep track of it: up to the routine finished last, all count as
+ * handled. `newestFirst` are the plan's last finished workouts.
  */
-export function endsRotation(i: number, prev: number | null, count: number): boolean {
-  const last = count - 1
-  if (i === last) return prev !== last || count === 1
-  return prev !== null && prev !== last && i < prev
+export function roundFromHistory(ids: string[], newestFirst: Pick<Workout, 'id' | 'splitDayId'>[]): RoundEntry[] {
+  const last = ids.indexOf(newestFirst[0]?.splitDayId ?? '')
+  if (last === -1 || last === ids.length - 1) return []
+  const round = ids.slice(0, last + 1).map((dayId): RoundEntry => ({ dayId, workoutId: null }))
+  let at = last
+  for (const w of newestFirst) {
+    const i = ids.indexOf(w.splitDayId ?? '')
+    if (i < 0) continue
+    if (i > at) break // the rotation before this one
+    round[i]!.workoutId ??= w.id
+    at = i
+  }
+  return round
 }
 
 export interface RotationProgress {

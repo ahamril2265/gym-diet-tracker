@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SplitExercise } from '../../db/types'
-import { afterTick, cleanPairs, movePlanned, pairsOf, pairTurn, partnerIndex, removePlanned, togglePair, type Progress } from './superset'
+import { afterTick, cleanPairs, moveInSession, movePlanned, pairsOf, pairTurn, partnerIndex, removePlanned, togglePair, type Progress } from './superset'
 import { estimateSessionMinutes } from './workoutTime'
 
 /** "a+b c" = a paired with b, then c on its own. */
@@ -51,6 +51,34 @@ describe('superset pairs in a plan', () => {
     const two = (withNext: boolean) => estimateSessionMinutes([{ sets: 4, isCompound: true, withNext }, { sets: 4, isCompound: true }], rest)
     expect(two(false)).toBe(25) // 8 × (45 + 150) s
     expect(two(true)).toBe(15) // 8 × 45 + 4 × 150 s
+  })
+})
+
+describe('changing the order during a workout', () => {
+  const order = ['done', 'a', 'b', 'c', 'd']
+  const left = ['a', 'b', 'c', 'd']
+  const move = (id: string, to: -1 | 1 | 'end', pairs?: [string, string][], among = left) => moveInSession(order, among, pairs, id, to).join(' ')
+
+  it('moves one up, down or to the end, and never past the ends', () => {
+    expect(move('b', -1)).toBe('done b a c d')
+    expect(move('b', 1)).toBe('done a c b d')
+    expect(move('a', 'end')).toBe('done b c d a')
+    expect(move('a', -1)).toBe('done a b c d')
+    expect(move('d', 1)).toBe('done a b c d')
+    expect(move('d', 'end')).toBe('done a b c d')
+  })
+
+  it('moves a superset as a whole, and others past it', () => {
+    expect(move('b', 'end', [['a', 'b']])).toBe('done c d a b')
+    expect(move('c', -1, [['a', 'b']])).toBe('done c a b d')
+    expect(move('c', 1, [['b', 'c']])).toBe('done a d b c')
+  })
+
+  it('leaves finished exercises and ones not in the list where they are', () => {
+    expect(move('d', -1, undefined, ['b', 'd'])).toBe('done a d c b')
+    expect(move('done', 1)).toBe('done a b c d')
+    // The partner is finished already, so only the other one moves.
+    expect(move('a', 'end', [['done', 'a']])).toBe('done b c d a')
   })
 })
 

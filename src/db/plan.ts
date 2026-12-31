@@ -1,10 +1,11 @@
-import { endsRotation, MAX_ROTATIONS, planRotation, type RotationPlan } from '../lib/calc/rotation'
+import { inRotationOrder, MAX_ROTATIONS, planRotation, roundComplete, roundFromHistory, type RotationPlan } from '../lib/calc/rotation'
 import { toISODate } from '../lib/date'
 import { db } from './db'
-import type { ISODate, PlanLine, Settings, Split, SplitDay, Workout } from './types'
+import type { ISODate, PlanLine, RoundEntry, Settings, Split, SplitDay, Workout } from './types'
 
 /*
- * Rotation plans that end: how many rotations of the current plan are done, and the plans lined up after it.
+ * Where a rotation plan stands: the routines done or skipped in this rotation, how many rotations are done, and
+ * the plans lined up after it.
  * A lined-up plan is an ordinary split that isn't active yet. Functions marked "in a transaction" expect one
  * over PLAN_TABLES (and workouts).
  */
@@ -17,14 +18,27 @@ const MAX_PAST = 100
 const finishedFrom = (split: Split, ids: Set<string>) => (w: Workout) =>
   w.endedAt !== null && w.splitDayId !== null && ids.has(w.splitDayId) && w.startedAt >= (split.since ?? 0)
 
-/** What's up next in a rotation plan. Only the latest workouts are read. */
+/** Which of these routines are done or skipped in the current rotation. `before` leaves out later workouts. */
+async function roundOf(split: Split, ids: string[], before = Infinity): Promise<RoundEntry[]> {
+  if (split.round) return split.round.filter((e) => ids.includes(e.dayId))
+  const recent = await db.workouts
+    .where('startedAt')
+    .below(before)
+    .reverse()
+    .filter(finishedFrom(split, new Set(ids)))
+    .limit(ids.length * 2)
+    .toArray()
+  return roundFromHistory(ids, recent)
+}
+
+/** What's up next in a rotation plan, and what's done. Only the latest workouts are read. */
 export async function readRotation(split: Split, days: SplitDay[], today: ISODate = toISODate()): Promise<RotationPlan> {
   const last = await db.workouts
     .orderBy('startedAt')
     .reverse()
     .filter(finishedFrom(split, new Set(days.map((d) => d.id))))
     .first()
-  const plan = planRotation(days, last ? [last] : [], today)
+  const plan = planRotation(days, await roundOf(split, inRotationOrder(days).map((d) => d.id)), last, today)
   // This plan took over today, after the last workout of the one before it.
   if (!plan.doneToday && split.since && toISODate(new Date(split.since)) === today) {
     const before = await db.workouts.where('date').equals(today).filter((w) => w.endedAt !== null && w.splitDayId !== null).last()
@@ -72,7 +86,7 @@ async function advance(settings: Settings, from: Split | undefined, workoutId: s
   const line = (await db.splits.bulkGet(plans.queue)).flatMap((s) => (s ? [s.id] : []))
   const next = line.shift()
   if (!next) return false
-  await db.splits.update(next, { rotationsDone: 0, since: now, lastCounted: undefined })
+  await db.splits.update(next, { rotationsDone: 0, since: now, lastCounted: undefined, round: [], lastRound: undefined })
   await db.settings.update('app', {
     activeSplitId: next,
     plans: {
@@ -85,27 +99,74 @@ async function advance(settings: Settings, from: Split | undefined, workoutId: s
   return true
 }
 
-/** After a workout is finished: counts a completed rotation, and starts the next plan after the last one. In a transaction. */
+/** After a workout is finished: ticks its routine off, counts a completed rotation, and starts the next plan after the last one. In a transaction. */
 export async function countRotation(w: Workout, now: number): Promise<void> {
   const settings = await db.settings.get('app')
   if (!settings) return
   const plans = await forgetChange(settings)
   if (!settings.activeSplitId || !w.splitDayId) return
   const split = await db.splits.get(settings.activeSplitId)
-  if (split?.mode !== 'rotation') return
+  if (!split) return
   const ids = (await daysOf(split.id)).map((d) => d.id)
-  const i = ids.indexOf(w.splitDayId)
-  if (i === -1) return
-  const before = await db.workouts
-    .where('startedAt')
-    .below(w.startedAt)
-    .reverse()
-    .filter(finishedFrom(split, new Set(ids)))
-    .first()
-  if (!endsRotation(i, before ? ids.indexOf(before.splitDayId!) : null, ids.length)) return
-  const done = (split.rotationsDone ?? 0) + 1
-  await db.splits.update(split.id, { rotationsDone: done, lastCounted: w.id })
-  if (split.rotations && done >= split.rotations) await advance({ ...settings, plans }, split, w.id, now)
+  if (!ids.includes(w.splitDayId)) return
+  if (split.mode !== 'rotation') {
+    // Trained by weekday meanwhile: back in a rotation, it goes on from the last workout.
+    if (split.round) await db.splits.update(split.id, { round: undefined })
+    return
+  }
+  await handleRoutine({ ...settings, plans }, split, ids, { dayId: w.splitDayId, workoutId: w.id }, now, w.startedAt)
+}
+
+/** Marks a routine done or skipped. If none are left, the rotation is complete and may end the plan. In a transaction. */
+async function handleRoutine(settings: Settings, split: Split, ids: string[], entry: RoundEntry, now: number, before?: number): Promise<void> {
+  const counted = split.rotationsDone ?? 0
+  let done = counted
+  let round = await roundOf(split, ids, before)
+  if (roundComplete(ids, round)) {
+    // What was left to do has been deleted from the plan since, which completed it as well.
+    round = []
+    done++
+  }
+  const old = round.find((e) => e.dayId === entry.dayId)
+  // Doing one again is a bonus; doing one that was skipped counts after all.
+  if (!old) round = [...round, entry]
+  else if (old.workoutId === null) round = round.map((e) => (e === old ? entry : e))
+
+  if (roundComplete(ids, round)) {
+    done++
+    const lastRound = round.filter((e) => e !== entry)
+    await db.splits.update(split.id, { rotationsDone: done, round: [], lastRound, lastCounted: entry.workoutId ?? undefined })
+  } else {
+    await db.splits.update(split.id, { rotationsDone: done, round })
+  }
+  if (split.rotations && done > counted && done >= split.rotations) await advance(settings, split, entry.workoutId, now)
+}
+
+/** The rotation being done, if this routine is in it. In a transaction. */
+async function rotationWith(dayId: string) {
+  const settings = await db.settings.get('app')
+  const split = settings?.activeSplitId ? await db.splits.get(settings.activeSplitId) : undefined
+  if (!settings || split?.mode !== 'rotation') return null
+  const ids = (await daysOf(split.id)).map((d) => d.id)
+  return ids.includes(dayId) ? { settings, split, ids } : null
+}
+
+/** Leaves a routine out of this rotation. Skipping the last one left completes it. */
+export async function skipRoutine(dayId: string, now = Date.now()): Promise<void> {
+  await db.transaction('rw', [db.workouts, ...PLAN_TABLES], async () => {
+    const at = await rotationWith(dayId)
+    if (at) await handleRoutine(at.settings, at.split, at.ids, { dayId, workoutId: null }, now)
+  })
+}
+
+/** Puts a skipped routine back in this rotation. */
+export async function unskipRoutine(dayId: string): Promise<void> {
+  await db.transaction('rw', [db.workouts, ...PLAN_TABLES], async () => {
+    const at = await rotationWith(dayId)
+    if (!at) return
+    const round = await roundOf(at.split, at.ids)
+    await db.splits.update(at.split.id, { round: round.filter((e) => e.dayId !== dayId || e.workoutId !== null) })
+  })
 }
 
 /** Puts the plan before the last change back, and the one that took over first in line. In a transaction. */
@@ -121,13 +182,23 @@ async function changeBack(settings: Settings): Promise<Split | null> {
   return from
 }
 
-/** When a workout is deleted: if it completed a rotation, that no longer counts. In a transaction. */
+/** When a workout is deleted: its routine is to do again, and a rotation it completed no longer counts. In a transaction. */
 export async function uncountRotation(workoutId: string): Promise<void> {
   const settings = await db.settings.get('app')
   if (!settings?.activeSplitId) return
   const split = settings.plans.change?.workoutId === workoutId ? await changeBack(settings) : await db.splits.get(settings.activeSplitId)
-  if (split?.lastCounted !== workoutId) return
-  await db.splits.update(split.id, { rotationsDone: Math.max(0, (split.rotationsDone ?? 0) - 1), lastCounted: undefined })
+  if (!split) return
+  if (split.lastCounted === workoutId) {
+    await db.splits.update(split.id, {
+      rotationsDone: Math.max(0, (split.rotationsDone ?? 0) - 1),
+      lastCounted: undefined,
+      lastRound: undefined,
+      // Once the next rotation is under way, it goes on as it is.
+      round: split.round?.length ? split.round : split.lastRound,
+    })
+  } else if (split.round?.some((e) => e.workoutId === workoutId)) {
+    await db.splits.update(split.id, { round: split.round.filter((e) => e.workoutId !== workoutId) })
+  }
 }
 
 /**

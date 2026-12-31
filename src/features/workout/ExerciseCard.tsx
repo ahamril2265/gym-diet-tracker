@@ -40,6 +40,8 @@ export interface ExerciseCardProps {
   /** Called when an unsaved note was saved automatically (leaving the exercise or closing notes). */
   onNoteAutoSaved?: () => void
   onNext?: () => void
+  /** Puts this exercise after the others left, e.g. when the machine is taken. Missing when it's the last. */
+  onLater?: () => void
   /** The same lift on each kind of equipment, this one included (empty = no other version). */
   variants: Exercise[]
   /** Exercise ids already in the session. */
@@ -52,7 +54,7 @@ export interface ExerciseCardProps {
 const COUNT_HEAD = { reps: 'Reps', seconds: 'Sec', minutes: 'Min' }
 
 export function ExerciseCard(props: ExerciseCardProps) {
-  const { workoutId, exercise, sets, previous, suggestion, bests, target, unit, lengthUnit, plates, onTicked, note, previousNote, onNoteAutoSaved, onNext, variants, inSession, onVariant, onReplace, onRemove } = props
+  const { workoutId, exercise, sets, previous, suggestion, bests, target, unit, lengthUnit, plates, onTicked, note, previousNote, onNoteAutoSaved, onNext, onLater, variants, inSession, onVariant, onReplace, onRemove } = props
   const [optionsFor, setOptionsFor] = useState<WorkoutSet | null>(null)
   // Open when there's a note from today or from last time, so last time's note is seen.
   const [notesOpen, setNotesOpen] = useState(note !== '' || previousNote !== null)
@@ -371,13 +373,14 @@ export function ExerciseCard(props: ExerciseCardProps) {
 
       {notesOpen && <ExerciseNotes workoutId={workoutId} exerciseId={exercise.id} note={note} previous={previousNote} onAutoSaved={onNoteAutoSaved} flushRef={flushNote} />}
 
-      <div className="mt-3 flex gap-2">
-        <Button variant="surface" size="sm" icon={<Plus size={16} aria-hidden="true" />} onClick={() => void addSet(workoutId, exercise.id)}>
+      <div className="mt-3 flex flex-wrap gap-1.5">
+        <Button variant="surface" size="sm" className="px-3" icon={<Plus size={16} aria-hidden="true" />} onClick={() => void addSet(workoutId, exercise.id)}>
           Add set
         </Button>
         <Button
           variant={notesOpen ? 'surface' : 'ghost'}
           size="sm"
+          className="px-3"
           aria-expanded={notesOpen}
           aria-label={previousNote && !notesOpen ? 'Notes (you left a note last time)' : undefined}
           icon={<NotebookPen size={16} aria-hidden="true" />}
@@ -386,6 +389,11 @@ export function ExerciseCard(props: ExerciseCardProps) {
           Notes
           {previousNote && !notesOpen && <span className="ml-0.5 h-2 w-2 rounded-full bg-accent" aria-hidden="true" />}
         </Button>
+        {!allDone && onLater && (
+          <Button variant="ghost" size="sm" className="ml-auto px-2" aria-label={`Do ${exercise.name} later`} onClick={onLater}>
+            Do later
+          </Button>
+        )}
         {allDone && onNext && (
           <Button size="sm" className="ml-auto" onClick={onNext}>
             Next

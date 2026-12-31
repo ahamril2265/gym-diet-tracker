@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Link2, Plus } from 'lucide-react'
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Link2, Plus } from 'lucide-react'
 import { useCallback, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import { Button, ButtonLink, IconButton } from '../../components/Button'
@@ -7,13 +7,13 @@ import { ScreenSkeleton } from '../../components/Skeleton'
 import { Toast } from '../../components/Toast'
 import { alternativesFor, variantsOf } from '../../db/seed/alternatives'
 import type { Settings, WorkoutSet } from '../../db/types'
-import { addExercise, DEFAULT_TARGET, deleteWorkout, finishWorkout, removeExercise, replaceExercise, switchVariant } from '../../db/workouts'
+import { addExercise, DEFAULT_TARGET, deleteWorkout, finishWorkout, moveExercise, removeExercise, replaceExercise, switchVariant } from '../../db/workouts'
 import { useExerciseMap, useSettings } from '../../hooks/useAppData'
 import { useWakeLock } from '../../lib/feedback'
 import { countUnit } from '../../lib/cardio'
 import { formatTarget } from '../../lib/format'
 import { ElapsedClock } from './ElapsedClock'
-import { afterTick, pairTurn, pairWith, progressOf } from '../../lib/calc/superset'
+import { afterTick, pairTurn, pairWith, progressOf, sessionBlocks } from '../../lib/calc/superset'
 import { restTimer } from '../../lib/restTimer'
 import { ExercisePickerSheet } from '../exercises/ExercisePickerSheet'
 import { ExerciseCard } from './ExerciseCard'
@@ -97,6 +97,19 @@ function LiveWorkout({ data, settings, onFinished }: { data: WorkoutData; settin
   const upNext = order.filter((id) => id !== current && !isComplete(id))
   const completed = order.filter((id) => id !== current && isComplete(id))
   const nextAfterCurrent = upNext[0]
+
+  // The current one's superset partner goes wherever it goes.
+  const currentPartner = current ? pairFor(current)?.find((id) => id !== current) : undefined
+  const movable = upNext.filter((id) => id !== currentPartner)
+
+  /** Puts the current exercise (and its superset partner) after the others left, and goes on with the first of those. */
+  const doLater = async () => {
+    if (!current) return
+    await moveExercise(workout.id, current, [current, ...upNext], 'end')
+    setChosen(null)
+    setToast(`${currentPartner && upNext.includes(currentPartner) ? 'Superset' : (exercises.get(current)?.name ?? 'Exercise')} moved to the end`)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
 
   const jumpTo = (exId: string) => {
     setChosen(exId)
@@ -198,6 +211,7 @@ function LiveWorkout({ data, settings, onFinished }: { data: WorkoutData; settin
             previousNote={data.previousNotes[current] ?? null}
             onNoteAutoSaved={noteAutoSaved}
             onNext={nextAfterCurrent ? () => jumpTo(nextAfterCurrent) : undefined}
+            onLater={movable.length ? () => void doLater() : undefined}
             variants={library ? variantsOf(current, library) : []}
             inSession={order}
             onVariant={async (exId) => {
@@ -219,6 +233,8 @@ function LiveWorkout({ data, settings, onFinished }: { data: WorkoutData; settin
           data={data}
           setsByExercise={setsByExercise}
           onJump={jumpTo}
+          movable={movable}
+          onMove={(exId, by) => void moveExercise(workout.id, exId, movable, by)}
         />
         <ExerciseQueue title="Done" ids={completed} data={data} setsByExercise={setsByExercise} onJump={jumpTo} />
 
@@ -289,14 +305,20 @@ function ExerciseQueue({
   data,
   setsByExercise,
   onJump,
+  movable = [],
+  onMove,
 }: {
   title: string
   ids: string[]
   data: WorkoutData
   setsByExercise: Map<string, WorkoutSet[]>
   onJump: (id: string) => void
+  /** The exercises that can change places, in order. */
+  movable?: string[]
+  onMove?: (id: string, by: -1 | 1) => void
 }) {
   if (ids.length === 0) return null
+  const blocks = onMove ? sessionBlocks(movable, data.workout.pairs) : []
   const headingId = `list-${title.replace(/\s+/g, '-').toLowerCase()}`
   return (
     <section aria-labelledby={headingId}>
@@ -310,12 +332,15 @@ function ExerciseQueue({
           const done = list.filter((s) => s.done).length
           const target = data.workout.targets[id] ?? DEFAULT_TARGET
           const partner = pairWith(data.workout.pairs, id)?.find((x) => x !== id)
+          const at = blocks.findIndex((b) => b.includes(id))
+          // A superset moves as one, from its first exercise.
+          const moves = blocks.length > 1 && blocks[at]?.[0] === id
           return (
-            <li key={id}>
+            <li key={id} className="flex items-center">
               <button
                 type="button"
                 onClick={() => onJump(id)}
-                className="flex min-h-[60px] w-full items-center gap-3 px-4 py-2 text-left active:bg-surface-2"
+                className="flex min-h-[60px] min-w-0 flex-1 items-center gap-3 px-4 py-2 text-left active:bg-surface-2"
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] font-bold">{ex?.name ?? 'Exercise'}</span>
@@ -324,17 +349,31 @@ function ExerciseQueue({
                   </span>
                   {partner && <span className="block truncate text-[12px] font-bold text-accent">Superset with {data.exercises.get(partner)?.name}</span>}
                 </span>
-                <span
-                  className={cx(
-                    'num shrink-0 rounded-full px-2 py-0.5 text-[12px] font-extrabold',
-                    done === list.length && list.length > 0 ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted',
-                  )}
-                  aria-hidden="true"
-                >
-                  {done}/{list.length}
-                </span>
-                <ChevronRight size={18} className="shrink-0 text-faint" aria-hidden="true" />
+                {!moves && (
+                  <>
+                    <span
+                      className={cx(
+                        'num shrink-0 rounded-full px-2 py-0.5 text-[12px] font-extrabold',
+                        done === list.length && list.length > 0 ? 'bg-accent text-on-accent' : 'bg-surface-2 text-muted',
+                      )}
+                      aria-hidden="true"
+                    >
+                      {done}/{list.length}
+                    </span>
+                    <ChevronRight size={18} className="shrink-0 text-faint" aria-hidden="true" />
+                  </>
+                )}
               </button>
+              {moves && (
+                <span className="flex shrink-0 pr-1">
+                  <IconButton label={`Move ${ex?.name ?? 'exercise'} up`} variant="ghost" disabled={at === 0} onClick={() => onMove?.(id, -1)}>
+                    <ArrowUp size={18} aria-hidden="true" />
+                  </IconButton>
+                  <IconButton label={`Move ${ex?.name ?? 'exercise'} down`} variant="ghost" disabled={at === blocks.length - 1} onClick={() => onMove?.(id, 1)}>
+                    <ArrowDown size={18} aria-hidden="true" />
+                  </IconButton>
+                </span>
+              )}
             </li>
           )
         })}

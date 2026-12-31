@@ -205,12 +205,26 @@ export interface Split {
   rotationsDone?: number
   /** The workout that completed the last rotation. */
   lastCounted?: string
+  /**
+   * Routines done or skipped in this rotation, in any order; the rest are still to do. Missing = worked out from
+   * past workouts (a new plan, or one from before this was kept).
+   */
+  round?: RoundEntry[]
+  /** `round` just before the workout in `lastCounted`, to go back to if that workout is deleted. */
+  lastRound?: RoundEntry[]
   /** When it took over from the plan before it. Workouts before that don't decide what's up next. */
   since?: number
   createdAt: number
 }
 
 export type PlanMode = 'week' | 'rotation'
+
+export interface RoundEntry {
+  /** `SplitDay.id` */
+  dayId: string
+  /** The workout it was done in; `null` = skipped. */
+  workoutId: string | null
+}
 
 export interface SplitDay {
   id: string

@@ -51,6 +51,10 @@ export default function TrainScreen() {
   const busy = starting || workout !== null
   const highlightOf = (d: SplitDay) =>
     rotation ? (rotation.next?.id === d.id ? 'Up next' : null) : split?.split.schedule[todayDow] === d.id ? 'Today' : null
+  const handledOf = (d: SplitDay) => {
+    const state = rotation?.routines.find((r) => r.day.id === d.id)?.state
+    return state === 'done' ? 'Done' : state === 'skipped' ? 'Skipped' : null
+  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -98,6 +102,7 @@ export default function TrainScreen() {
               settings={settings}
               weekdays={rotation ? [] : WEEK_ORDER.filter((dow) => split.split.schedule[dow] === d.id)}
               highlight={highlightOf(d)}
+              handled={handledOf(d)}
               disabled={busy}
               onStart={() => void start(d.id)}
             />
@@ -162,6 +167,7 @@ function DayCard({
   settings,
   weekdays,
   highlight,
+  handled,
   disabled,
   onStart,
 }: {
@@ -171,6 +177,8 @@ function DayCard({
   weekdays: number[]
   /** "Today" (weekday plan) or "Up next" (rotation), or `null`. */
   highlight: string | null
+  /** "Done" or "Skipped" in this rotation, or `null`. */
+  handled: string | null
   disabled: boolean
   onStart: () => void
 }) {
@@ -186,11 +194,17 @@ function DayCard({
   return (
     <article className={cx('card flex items-center gap-4 p-4', highlight && 'border-accent')} aria-label={`${day.name} day`}>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
-          <h3 className="h-display truncate text-[26px]">{day.name}</h3>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <h3 className="h-display max-w-full truncate text-[26px]">{day.name}</h3>
           {highlight && (
             <Chip tone="solid" className="h-6 shrink-0 px-2 text-[10px]">
               {highlight}
+            </Chip>
+          )}
+          {handled && !highlight && (
+            <Chip className="h-6 shrink-0 px-2 text-[10px]">
+              <span className="sr-only">This rotation: </span>
+              {handled}
             </Chip>
           )}
         </div>

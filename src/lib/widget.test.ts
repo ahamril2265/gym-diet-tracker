@@ -39,7 +39,7 @@ describe('buildWidgetData', () => {
   })
 
   it('keeps the next routine every day in a rotation', () => {
-    const rotation = { next: days[1]!, doneToday: days[0]! }
+    const rotation = { next: days[1]!, doneToday: days[0]!, routines: [] }
     const d = buildWidgetData(input({ split: { split: { ...split, mode: 'rotation' }, days }, rotation }))
     expect(d.today).toEqual({ label: 'Done today. Next time', title: 'Pull' })
     expect(new Set(d.later.map((t) => `${t.label}: ${t.title}`))).toEqual(new Set(['Up next: Pull']))

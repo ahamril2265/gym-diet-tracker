@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { CircleCheck, Flame, Play } from 'lucide-react'
+import { ArrowDownUp, CircleCheck, Flame, Play } from 'lucide-react'
+import { useState } from 'react'
 import { Button, ButtonLink } from '../../components/Button'
 import { Chip } from '../../components/Chip'
 import { HeroCard } from '../../components/HeroCard'
@@ -35,6 +36,7 @@ import { ReminderBanner } from './ReminderBanner'
 import { useLastSession, useStreak } from './useTodayData'
 import { useStartWorkout } from '../workout/useStartWorkout'
 import { PlanNotice } from '../train/PlanNotice'
+import { RotationSheet } from '../train/RotationSheet'
 import { useRotationPlan } from '../train/useRotationPlan'
 
 function useEatenToday(): Macros | undefined {
@@ -160,6 +162,7 @@ function SessionCard({
   trainedToday: Set<string>
 }) {
   const { start, starting } = useStartWorkout()
+  const [changing, setChanging] = useState(false)
 
   if (!active) {
     return (
@@ -178,16 +181,28 @@ function SessionCard({
     if (!rotation?.next) return null
     const { next, doneToday } = rotation
     return (
-      <PlannedSession
-        day={next}
-        eyebrow={[doneToday ? 'Next time' : 'Up next', rotationLabel(active.split)].filter(Boolean).join(' · ')}
-        doneNote={doneToday ? `${doneToday.name} done today — recover well.` : null}
-        startLabel={doneToday ? `Start ${next.name} anyway` : 'Start workout'}
-        exercises={exercises}
-        settings={settings}
-        onStart={() => void start(next.id)}
-        starting={starting}
-      />
+      <>
+        <PlannedSession
+          day={next}
+          eyebrow={[doneToday ? 'Next time' : 'Up next', rotationLabel(active.split)].filter(Boolean).join(' · ')}
+          doneNote={doneToday ? `${doneToday.name} done today — recover well.` : null}
+          startLabel={doneToday ? 'Start anyway' : 'Start workout'}
+          exercises={exercises}
+          settings={settings}
+          onStart={() => void start(next.id)}
+          starting={starting}
+          onChange={rotation.routines.length > 1 ? () => setChanging(true) : undefined}
+        />
+        <RotationSheet
+          open={changing}
+          onClose={() => setChanging(false)}
+          split={active.split}
+          rotation={rotation}
+          exercises={exercises}
+          starting={starting}
+          onStart={(id) => void start(id)}
+        />
+      </>
     )
   }
 
@@ -232,6 +247,7 @@ function PlannedSession({
   settings,
   onStart,
   starting,
+  onChange,
 }: {
   day: SplitDay
   eyebrow: string
@@ -242,6 +258,8 @@ function PlannedSession({
   settings: Settings
   onStart: () => void
   starting: boolean
+  /** Opens the choice of another routine (rotation plans). */
+  onChange?: () => void
 }) {
   const dayExercises = day.exercises.flatMap((e) => {
     const ex = exercises.get(e.exerciseId)
@@ -271,16 +289,28 @@ function PlannedSession({
           </p>
         </>
       )}
-      <Button
-        variant="dark"
-        block
-        className="mt-4"
-        disabled={starting}
-        onClick={onStart}
-        icon={<Play size={18} fill="currentColor" aria-hidden="true" />}
-      >
-        {startLabel}
-      </Button>
+      <div className="mt-4 flex gap-2">
+        <Button
+          variant="dark"
+          className="min-w-0 flex-1 px-3"
+          disabled={starting}
+          onClick={onStart}
+          icon={<Play size={18} fill="currentColor" className="shrink-0" aria-hidden="true" />}
+        >
+          <span className="truncate">{startLabel}</span>
+        </Button>
+        {onChange && (
+          <button
+            type="button"
+            onClick={onChange}
+            aria-label="Change routine"
+            className="flex h-12 shrink-0 items-center gap-2 rounded-btn border-2 border-on-accent/40 px-4 text-[15px] font-bold transition-transform duration-200 ease-liquid active:scale-[0.97] active:bg-on-accent/10"
+          >
+            <ArrowDownUp size={18} aria-hidden="true" />
+            Change
+          </button>
+        )}
+      </div>
     </HeroCard>
   )
 }

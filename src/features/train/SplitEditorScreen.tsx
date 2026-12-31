@@ -163,7 +163,7 @@ function Editor({ plan, linedUp, exercises }: { plan: ActiveSplit; linedUp: bool
           />
           <p className="text-[13px] text-muted">
             {rotation
-              ? 'Do your days in order whenever you train. Miss a day and the same day waits for you; nothing is skipped.'
+              ? 'Do your days in order whenever you train. Miss a day and the same day waits for you. To do another one first, tap Change on Today.'
               : 'Each weekday has a set day or rest. Switching to Rotation keeps this week for later.'}
           </p>
         </section>

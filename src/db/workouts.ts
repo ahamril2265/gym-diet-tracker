@@ -2,7 +2,7 @@ import Dexie from 'dexie'
 import { bestsOf, extrasOf, planSets, type Bests } from '../lib/calc/strength'
 import { loggedSets, suggestNext, type LoggedSet, type RepTarget, type Suggestion } from '../lib/calc/suggest'
 import { DEFAULT_PLATES } from '../lib/calc/plates'
-import { pairsOf } from '../lib/calc/superset'
+import { moveInSession, pairsOf } from '../lib/calc/superset'
 import { loadRuleOf, sameRule, totalKg, typedKg, withTotals } from '../lib/calc/load'
 import { countUnit } from '../lib/cardio'
 import { toISODate } from '../lib/date'
@@ -304,6 +304,14 @@ async function removeExerciseInTx(w: Workout, exerciseId: string) {
     targets: omit(w.targets, exerciseId),
     exerciseNotes: omit(w.exerciseNotes, exerciseId),
     ...(w.pairs ? { pairs: w.pairs.filter((p) => !p.includes(exerciseId)) } : {}),
+  })
+}
+
+/** Changes the order of this workout only, e.g. when a machine is taken. See moveInSession. */
+export async function moveExercise(workoutId: string, exerciseId: string, left: string[], to: -1 | 1 | 'end'): Promise<void> {
+  await db.transaction('rw', db.workouts, async () => {
+    const w = await db.workouts.get(workoutId)
+    if (w) await db.workouts.update(workoutId, { exerciseOrder: moveInSession(w.exerciseOrder, left, w.pairs, exerciseId, to) })
   })
 }
 

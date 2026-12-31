@@ -11,13 +11,13 @@ export async function saveSplit(split: Split, days: SplitDay[]): Promise<void> {
     const stored = await db.splits.get(split.id)
     if (!stored) return
     // The rotation count is kept by db/plan.ts; an open editor may hold an old one.
-    const { rotations, rotationsDone, lastCounted, since } = stored
+    const { rotations, rotationsDone, lastCounted, since, round, lastRound } = stored
     const keep = new Set(days.map((d) => d.id))
     const existing = await db.splitDays.where('splitId').equals(split.id).primaryKeys()
     await db.splitDays.bulkDelete(existing.filter((id) => !keep.has(id)))
     await db.splitDays.bulkPut(days.map((d, order) => ({ ...d, splitId: split.id, order })))
     // Schedule entries can only point at days that still exist.
-    await db.splits.put({ ...split, rotations, rotationsDone, lastCounted, since, schedule: split.schedule.map((id) => (id && keep.has(id) ? id : null)) })
+    await db.splits.put({ ...split, rotations, rotationsDone, lastCounted, since, round, lastRound, schedule: split.schedule.map((id) => (id && keep.has(id) ? id : null)) })
   })
 }
 
