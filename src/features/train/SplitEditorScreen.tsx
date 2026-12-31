@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Check, ChevronLeft, Plus, Sparkles, Trash } from 'lucide-react'
+import { ArrowDown, ArrowUp, Check, ChevronLeft, Plus, RotateCcw, Sparkles, Trash } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -9,10 +9,10 @@ import { Select } from '../../components/Select'
 import { ScreenSkeleton } from '../../components/Skeleton'
 import { db } from '../../db/db'
 import { SPLIT_TEMPLATES, type SplitTemplate } from '../../db/seed/splitTemplates'
-import { saveSplit } from '../../db/splits'
+import { hideTemplate, restoreTemplates, saveSplit } from '../../db/splits'
 import type { Exercise, Split, SplitDay } from '../../db/types'
 import { startingTarget } from '../../db/workouts'
-import { useActiveSplit, useExerciseMap, type ActiveSplit } from '../../hooks/useAppData'
+import { useActiveSplit, useExerciseMap, useSettings, type ActiveSplit } from '../../hooks/useAppData'
 import { uid } from '../../lib/id'
 import { WEEK_ORDER, WEEKDAY_SHORT } from '../../lib/date'
 import { ExercisePickerSheet } from '../exercises/ExercisePickerSheet'
@@ -221,7 +221,7 @@ function Editor({ plan, linedUp, exercises }: { plan: ActiveSplit; linedUp: bool
                   />
                 )}
               </Field>
-              <IconButton label={`Delete ${day.name}`} onClick={() => removeDay(day)} className="mb-0.5 text-danger">
+              <IconButton label={`Delete ${day.name}`} variant="danger" onClick={() => removeDay(day)} className="mb-0.5">
                 <Trash size={18} aria-hidden="true" />
               </IconButton>
             </div>
@@ -298,10 +298,11 @@ function WeekSchedule({
 function OtherPlans({ active }: { active: ActiveSplit }) {
   const ref = useRef<HTMLElement>(null)
   const { hash } = useLocation()
-  // "Choose next plan" links straight here.
+  const listed = useSettings() !== undefined
+  // "Choose next plan" links straight here, once the list has its full height.
   useEffect(() => {
-    if (hash === '#other-plans') ref.current?.scrollIntoView({ block: 'start' })
-  }, [hash])
+    if (listed && hash === '#other-plans') ref.current?.scrollIntoView({ block: 'start' })
+  }, [hash, listed])
   return (
     <>
       <section ref={ref} aria-labelledby="tpl-h" className="card flex scroll-mt-4 flex-col gap-3 p-4">
@@ -318,21 +319,34 @@ function OtherPlans({ active }: { active: ActiveSplit }) {
 
 function TemplateButtons({ active }: { active: ActiveSplit | null }) {
   const [choice, setChoice] = useState<SplitTemplate | 'blank' | null>(null)
+  const settings = useSettings()
+  if (!settings) return null
+  const shown = SPLIT_TEMPLATES.filter((t) => !settings.hiddenTemplates.includes(t.id))
+  const deleted = SPLIT_TEMPLATES.length - shown.length
+
+  const remove = (t: SplitTemplate) => {
+    if (window.confirm(`Delete “${t.name}” from this list? You can restore it later.`)) void hideTemplate(t.id)
+  }
+
   return (
     <div className="flex flex-col gap-2">
-      {SPLIT_TEMPLATES.map((t) => (
-        <button
-          key={t.id}
-          type="button"
-          onClick={() => setChoice(t)}
-          className="flex min-h-[56px] items-center justify-between gap-3 rounded-btn border border-border bg-surface-2 px-4 py-2 text-left active:bg-border"
-        >
-          <span>
-            <span className="block text-[15px] font-extrabold">{t.name}</span>
-            <span className="block text-[13px] font-semibold text-muted">{t.blurb}</span>
-          </span>
-          <Plus size={18} aria-hidden="true" className="shrink-0 text-faint" />
-        </button>
+      {shown.map((t) => (
+        <div key={t.id} className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setChoice(t)}
+            className="flex min-h-[56px] min-w-0 flex-1 items-center justify-between gap-3 rounded-btn border border-border bg-surface-2 px-4 py-2 text-left active:bg-border"
+          >
+            <span>
+              <span className="block text-[15px] font-extrabold">{t.name}</span>
+              <span className="block text-[13px] font-semibold text-muted">{t.blurb}</span>
+            </span>
+            <Plus size={18} aria-hidden="true" className="shrink-0 text-faint" />
+          </button>
+          <IconButton label={`Delete ${t.name}`} variant="danger" onClick={() => remove(t)}>
+            <Trash size={18} aria-hidden="true" />
+          </IconButton>
+        </div>
       ))}
       <button
         type="button"
@@ -345,6 +359,11 @@ function TemplateButtons({ active }: { active: ActiveSplit | null }) {
         </span>
         <Plus size={18} aria-hidden="true" className="shrink-0 text-faint" />
       </button>
+      {deleted > 0 && (
+        <Button variant="ghost" size="sm" block icon={<RotateCcw size={16} aria-hidden="true" />} onClick={() => void restoreTemplates()}>
+          Restore {deleted} deleted {deleted === 1 ? 'plan' : 'plans'}
+        </Button>
+      )}
       <PlanSheet choice={choice} active={active} onClose={() => setChoice(null)} />
     </div>
   )

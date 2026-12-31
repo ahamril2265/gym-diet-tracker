@@ -105,6 +105,8 @@ export interface Settings {
   /** Weight plates the gym has, in each unit. */
   plates: Record<WeightUnit, number[]>
   plans: PlanLine
+  /** Built-in plans the user deleted from the list (ids of `SPLIT_TEMPLATES`). */
+  hiddenTemplates: string[]
   /** Cardio minutes to reach each week; hard minutes count double. */
   cardioGoalMin: number
   /** Steps to reach each day (Android app with Health Connect). */

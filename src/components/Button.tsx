@@ -66,7 +66,7 @@ export function ButtonLink({ variant = 'accent', size = 'md', block = false, ico
 export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label'> {
   /** Required: icon-only buttons need an accessible name. */
   label: string
-  variant?: 'surface' | 'ghost' | 'accent'
+  variant?: 'surface' | 'ghost' | 'accent' | 'danger'
 }
 
 export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(function IconButton(
@@ -83,6 +83,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
         'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-btn-sm transition-[background-color,transform] duration-200 ease-liquid active:scale-90 disabled:opacity-50',
         variant === 'surface' && 'border border-border bg-surface-2 text-fg active:bg-border',
         variant === 'ghost' && 'text-fg active:bg-surface-2',
+        variant === 'danger' && 'border border-border bg-surface-2 text-danger active:bg-border',
         variant === 'accent' && 'bg-accent text-on-accent',
         className,
       )}

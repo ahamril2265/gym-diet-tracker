@@ -55,6 +55,18 @@ export async function applyTemplate(template: SplitTemplate, options: PlanOption
   return replaceActive({ ...split, ...options }, days)
 }
 
+/** Takes a built-in plan off the list. A plan already started or lined up from it is a copy, so that one stays. */
+export async function hideTemplate(id: string): Promise<void> {
+  await db.settings.where('id').equals('app').modify((s) => {
+    s.hiddenTemplates = [...new Set([...s.hiddenTemplates, id])]
+  })
+}
+
+/** Puts every deleted built-in plan back on the list. */
+export async function restoreTemplates(): Promise<void> {
+  await db.settings.update('app', { hiddenTemplates: [] })
+}
+
 /** An empty plan: a single day and no schedule. */
 function blankPlan(): { split: Split; days: SplitDay[] } {
   const id = uid()

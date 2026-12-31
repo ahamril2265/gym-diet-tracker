@@ -3,7 +3,7 @@ import { db } from './db'
 import { addCustomExercise, deleteCustomExercise, updateCustomExercise } from './exercises'
 import { initDb } from './init'
 import { SPLIT_TEMPLATES } from './seed/splitTemplates'
-import { applyTemplate, createBlankSplit, deleteRoutine, saveRoutine, saveSplit } from './splits'
+import { applyTemplate, createBlankSplit, deleteRoutine, hideTemplate, restoreTemplates, saveRoutine, saveSplit } from './splits'
 import { startWorkout, updateSet } from './workouts'
 
 beforeEach(async () => {
@@ -32,6 +32,38 @@ describe('splits', () => {
     await saveSplit({ ...split, schedule: [null, dayA!.id, 'b', null, null, null, null] }, [dayA!])
     expect(await db.splitDays.get('b')).toBeUndefined()
     expect((await db.splits.get(id))?.schedule).toEqual([null, dayA!.id, null, null, null, null, null])
+  })
+})
+
+describe('deleting a built-in plan from the list', () => {
+  const hidden = async () => (await db.settings.get('app'))?.hiddenTemplates
+
+  it('remembers each one once, until they are brought back', async () => {
+    expect(await hidden()).toEqual([])
+    // Tapped quickly after each other, one of them twice.
+    await Promise.all([hideTemplate('bro'), hideTemplate('ppl'), hideTemplate('bro')])
+    expect((await hidden())?.sort()).toEqual(['bro', 'ppl'])
+    await restoreTemplates()
+    expect(await hidden()).toEqual([])
+  })
+
+  it('leaves the plan you started from it alone', async () => {
+    const id = await applyTemplate(SPLIT_TEMPLATES[0]!)
+    const days = await db.splitDays.toArray()
+    await hideTemplate(SPLIT_TEMPLATES[0]!.id)
+    expect((await db.settings.get('app'))?.activeSplitId).toBe(id)
+    expect(await db.splitDays.toArray()).toEqual(days)
+  })
+
+  it('stays deleted after the app opens again, and starts empty for settings saved before it existed', async () => {
+    await hideTemplate('bro')
+    await initDb(db)
+    expect(await hidden()).toEqual(['bro'])
+    await db.settings.where('id').equals('app').modify((s) => {
+      delete (s as { hiddenTemplates?: string[] }).hiddenTemplates
+    })
+    await initDb(db)
+    expect(await hidden()).toEqual([])
   })
 })
 
