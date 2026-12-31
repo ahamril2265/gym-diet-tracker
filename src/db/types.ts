@@ -121,6 +121,8 @@ export interface PlanLine {
   change: { workoutId: string | null; from: string; to: string } | null
   /** Routine ids of rotation plans used before, so their full weeks still count for badges. */
   past: string[][]
+  /** How the plan that was deleted last counted rest days: streaks go on by that while there is no plan. */
+  rest?: Pick<Split, 'mode' | 'schedule'>
 }
 
 export type Muscle =

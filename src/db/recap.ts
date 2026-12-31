@@ -5,6 +5,7 @@ import { ROTATION_MAX_REST } from '../lib/calc/rotation'
 import { toISODate } from '../lib/date'
 import { loadCardio } from './cardio'
 import { db } from './db'
+import { restPlan } from './plan'
 import type { ISODate } from './types'
 
 /** Everything the weekly recap needs, read in one go. `null` before onboarding. */
@@ -15,7 +16,7 @@ export async function loadRecapData(today: ISODate = toISODate()): Promise<Recap
     const workouts = await db.workouts.filter((w) => w.endedAt !== null).toArray()
     const finished = new Set(workouts.map((w) => w.id))
     const exercises = new Map((await db.exercises.toArray()).map((e) => [e.id, e]))
-    const split = settings.activeSplitId ? await db.splits.get(settings.activeSplitId) : undefined
+    const plan = await restPlan(settings)
     const protein = new Map<ISODate, number>()
     await db.foodLogs.each((l) => void protein.set(l.date, (protein.get(l.date) ?? 0) + l.macros.protein))
     return {
@@ -28,7 +29,7 @@ export async function loadRecapData(today: ISODate = toISODate()): Promise<Recap
       cardio: await loadCardio(),
       cardioGoal: settings.cardioGoalMin,
       proteinTarget: resolveTargets(profile, settings).targets.protein,
-      streakRule: split?.mode === 'rotation' ? { maxRest: ROTATION_MAX_REST } : { schedule: split?.schedule ?? null },
+      streakRule: plan?.mode === 'rotation' ? { maxRest: ROTATION_MAX_REST } : { schedule: plan?.schedule ?? null },
     }
   })
 }

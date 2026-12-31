@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db'
+import { restPlan } from '../../db/plan'
 import type { ISODate, Workout, WorkoutSet } from '../../db/types'
 import { historyBestsFor } from '../../db/workouts'
 import { withTotals } from '../../lib/calc/load'
@@ -19,12 +20,12 @@ export function useStreak(): number | undefined {
       db.cardio.orderBy('date').uniqueKeys() as Promise<unknown> as Promise<ISODate[]>,
       db.settings.get('app'),
     ])
-    const split = settings?.activeSplitId ? await db.splits.get(settings.activeSplitId) : undefined
+    const plan = await restPlan(settings)
     return computeStreak(
       toISODate(),
       [...workouts.map((w) => w.date), ...cardio],
-      split?.schedule ?? null,
-      split?.mode === 'rotation' ? ROTATION_MAX_REST : undefined,
+      plan?.schedule ?? null,
+      plan?.mode === 'rotation' ? ROTATION_MAX_REST : undefined,
     )
   })
 }

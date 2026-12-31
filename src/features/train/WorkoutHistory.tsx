@@ -5,7 +5,7 @@ import type { WeightUnit, Workout, WorkoutSet } from '../../db/types'
 import { withTotals } from '../../lib/calc/load'
 import { volume } from '../../lib/calc/strength'
 import { fromISODate } from '../../lib/date'
-import { formatDuration, formatShortDate, formatVolume } from '../../lib/format'
+import { countOf, formatDuration, formatShortDate, formatVolume } from '../../lib/format'
 
 export interface HistoryRow {
   workout: Workout
@@ -31,7 +31,7 @@ export function HistoryList({ rows, unit }: { rows: HistoryRow[]; unit: WeightUn
               <p className="truncate text-[15px] font-extrabold">{h.workout.name}</p>
               <p className="num text-[13px] font-semibold text-muted">
                 {formatShortDate(fromISODate(h.workout.date))} · {formatDuration((h.workout.endedAt ?? 0) - h.workout.startedAt)} · {formatVolume(h.volumeKg, unit)} ·{' '}
-                {h.sets} sets
+                {countOf(h.sets, 'set')}
               </p>
             </div>
             <ChevronRight size={18} className="shrink-0 text-faint" aria-hidden="true" />

@@ -1,6 +1,6 @@
 import { inRotationOrder, MAX_ROTATIONS, planRotation, roundComplete, roundFromHistory, type RotationPlan } from '../lib/calc/rotation'
 import { toISODate } from '../lib/date'
-import { db } from './db'
+import { db, type AppDB } from './db'
 import type { ISODate, PlanLine, RoundEntry, Settings, Split, SplitDay, Workout } from './types'
 
 /*
@@ -78,6 +78,54 @@ async function withPast(past: string[][], split: Split | undefined): Promise<str
 export async function beforeReplacing(settings: Settings, old: Split | undefined): Promise<void> {
   const plans = await forgetChange(settings)
   await saveLine({ ...plans, past: await withPast(plans.past, old) })
+}
+
+/** What decides which days are rest: the active plan or, while there is none, the one deleted last. */
+export async function restPlan(settings: Settings | undefined, database: Pick<AppDB, 'splits'> = db): Promise<Pick<Split, 'mode' | 'schedule'> | undefined> {
+  const split = settings?.activeSplitId ? await database.splits.get(settings.activeSplitId) : undefined
+  return split ?? settings?.plans.rest
+}
+
+/** A deleted plan and how things stood, to be able to put it back. */
+export interface DeletedPlan {
+  split: Split
+  days: SplitDay[]
+  plans: PlanLine
+  /** The plan that took over, if one was lined up. */
+  next: Split | null
+}
+
+/**
+ * Deletes the active plan. The first one in line starts in its place; without one there is no plan. Past workouts
+ * stay, and so do streaks and badges. `null` (nothing deleted) while a workout is running.
+ */
+export async function deleteActivePlan(now = Date.now()): Promise<DeletedPlan | null> {
+  return db.transaction('rw', [db.workouts, ...PLAN_TABLES], async () => {
+    const settings = await db.settings.get('app')
+    const split = settings?.activeSplitId ? await db.splits.get(settings.activeSplitId) : undefined
+    if (!settings || !split || (await db.workouts.filter((w) => w.endedAt === null).count())) return null
+    const plans = await forgetChange(settings)
+    const days = await daysOf(split.id)
+    const after = { ...plans, past: await withPast(plans.past, split), rest: { mode: split.mode, schedule: split.schedule } }
+    const started = await advance({ ...settings, plans: after }, undefined, null, now)
+    if (!started) await db.settings.update('app', { activeSplitId: null, plans: after })
+    await deletePlan(split.id)
+    const nextId = started ? (await db.settings.get('app'))!.activeSplitId : null
+    return { split, days, plans, next: (nextId && (await db.splits.get(nextId))) || null }
+  })
+}
+
+/** Puts a deleted plan back, and the one that took over first in line again. `false` if another was chosen since. */
+export async function restorePlan({ split, days, plans, next }: DeletedPlan): Promise<boolean> {
+  return db.transaction('rw', PLAN_TABLES, async () => {
+    const settings = await db.settings.get('app')
+    if (!settings || settings.activeSplitId !== (next?.id ?? null)) return false
+    await db.splits.put(split)
+    await db.splitDays.bulkPut(days)
+    if (next) await db.splits.update(next.id, { since: undefined })
+    await db.settings.update('app', { activeSplitId: split.id, plans })
+    return true
+  })
 }
 
 /** Starts the first plan in line. `false` if there is none. In a transaction. */

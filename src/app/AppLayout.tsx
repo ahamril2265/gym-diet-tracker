@@ -2,6 +2,7 @@ import { Suspense } from 'react'
 import { Outlet } from 'react-router'
 import { ScreenSkeleton } from '../components/Skeleton'
 import { AchievementWatcher } from '../features/achievements/AchievementWatcher'
+import { DeletedPlanToast } from '../features/train/DeletePlan'
 import { TabBar } from './TabBar'
 
 /** Tab screens: scrollable content above the fixed bottom tab bar. */
@@ -14,6 +15,7 @@ export function TabLayout() {
         </Suspense>
       </main>
       <AchievementWatcher />
+      <DeletedPlanToast />
       <TabBar />
     </>
   )

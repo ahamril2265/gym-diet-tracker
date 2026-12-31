@@ -3,11 +3,13 @@ import { loadAchievements } from './achievements'
 import { db } from './db'
 import { initDb } from './init'
 import {
+  deleteActivePlan,
   dismissPlanChange,
   lineUp,
   movePlan,
   readRotation,
   removePlan,
+  restorePlan,
   setCurrentRotation,
   setPlanRepeat,
   setRotations,
@@ -170,6 +172,107 @@ describe('counting rotations', () => {
     await train('a1', 'a2', 'a3')
     await saveSplit({ ...split, name: 'Renamed' }, days)
     expect(await active()).toMatchObject({ name: 'Renamed', rotations: 4, rotationsDone: 1 })
+  })
+})
+
+describe('deleting the current plan', () => {
+  const everything = async () => ({
+    settings: await settings(),
+    splits: await db.splits.orderBy('id').toArray(),
+    days: await db.splitDays.orderBy('id').toArray(),
+  })
+  const streaks = async () => (await loadAchievements(db, '2026-10-10')).filter((b) => b.unlockedOn).map((b) => [b.id, b.unlockedOn])
+
+  it('leaves no plan if none is lined up, and keeps the workouts', async () => {
+    await replaceActive(...plan('a', 4))
+    await train('a1', 'a2')
+    const workouts = await db.workouts.toArray()
+    await deleteActivePlan(clock)
+    expect((await settings()).activeSplitId).toBeNull()
+    expect(await db.splits.count()).toBe(0)
+    expect(await db.splitDays.count()).toBe(0)
+    expect(await db.workouts.toArray()).toEqual(workouts)
+  })
+
+  it('starts the plan lined up next, from its first rotation', async () => {
+    await replaceActive(...plan('a', 4))
+    await lineUp(...plan('b', 3))
+    await lineUp(...plan('c', null))
+    await train('a1')
+    const deleted = await deleteActivePlan(clock)
+    expect(deleted?.next?.name).toBe('Plan B')
+    expect(await active()).toMatchObject({ id: 'b', rotationsDone: 0, since: clock })
+    expect((await settings()).plans).toMatchObject({ queue: ['c'], change: null })
+    expect(await db.splits.get('a')).toBeUndefined()
+    expect((await next()).next?.id).toBe('b1')
+  })
+
+  it('can be undone, back to exactly how it was', async () => {
+    await replaceActive(...plan('a', 4))
+    await train('a1', 'a3')
+    let before = await everything()
+    expect(await restorePlan((await deleteActivePlan(clock))!)).toBe(true)
+    expect(await everything()).toEqual(before)
+    expect((await next()).next?.id).toBe('a2')
+
+    await lineUp(...plan('b', 3))
+    before = await everything()
+    expect(await restorePlan((await deleteActivePlan(clock))!)).toBe(true)
+    expect((await everything()).settings).toEqual(before.settings)
+    expect((await next()).next?.id).toBe('a2')
+  })
+
+  it('cannot be undone once another plan is chosen', async () => {
+    await replaceActive(...plan('a', 4))
+    const deleted = (await deleteActivePlan(clock))!
+    await replaceActive(...plan('b', null))
+    expect(await restorePlan(deleted)).toBe(false)
+    expect((await active()).id).toBe('b')
+    expect(await db.splits.count()).toBe(1)
+  })
+
+  it('waits until a running workout is finished', async () => {
+    await replaceActive(...plan('a', 4))
+    const id = await startWorkout('a1', new Date(clock))
+    expect(await deleteActivePlan(clock)).toBeNull()
+    expect((await active()).id).toBe('a')
+    await finishWorkout(id, clock + HOUR)
+    expect(await deleteActivePlan(clock)).not.toBeNull()
+  })
+
+  it('also lets go of the plan put away before it', async () => {
+    await replaceActive(...plan('a', 1))
+    await lineUp(...plan('b', null))
+    await train('a1', 'a2', 'a3')
+    expect((await active()).id).toBe('b')
+    await deleteActivePlan(clock)
+    expect(await db.splits.count()).toBe(0)
+    expect(await db.splitDays.count()).toBe(0)
+  })
+
+  it('takes no streak or badge away, in a rotation or by weekday', async () => {
+    await db.profile.add({ id: 'me', name: 'Test', sex: 'male', age: 30, heightCm: 175, weightKg: 75, activity: 'moderate', goal: 'recomp', createdAt: 0, updatedAt: 0 })
+    await replaceActive(...plan('a', null))
+    for (let week = 0; week < 2; week++) {
+      await train('a1')
+      clock += 24 * HOUR
+      await train('a2')
+      clock += 24 * HOUR
+      await train('a3')
+      clock += 2 * 24 * HOUR
+    }
+    let before = await streaks()
+    expect(before.map(([id]) => id)).toEqual(expect.arrayContaining(['streak-7', 'perfect-week-1']))
+    await deleteActivePlan(clock)
+    expect(await streaks()).toEqual(before)
+
+    // The same workouts under a weekday plan: Monday, Wednesday and Friday.
+    const [split, days] = plan('w', null)
+    await replaceActive({ ...split, mode: 'week', schedule: [null, 'w1', null, 'w2', null, 'w3', null] }, days)
+    before = await streaks()
+    expect(before.map(([id]) => id)).toContain('streak-7')
+    await deleteActivePlan(clock)
+    expect(await streaks()).toEqual(before)
   })
 })
 

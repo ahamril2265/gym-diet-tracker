@@ -1,8 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowDownUp, CircleCheck, Flame, Play } from 'lucide-react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { Button, ButtonLink } from '../../components/Button'
 import { Chip } from '../../components/Chip'
+import { cx } from '../../components/cx'
 import { HeroCard } from '../../components/HeroCard'
 import { MacroBar } from '../../components/MacroBar'
 import { Ring } from '../../components/Ring'
@@ -145,6 +147,10 @@ export default function TodayScreen() {
   )
 }
 
+/** Second button on the hero card. */
+const OUTLINE =
+  'flex h-12 items-center justify-center gap-2 whitespace-nowrap rounded-btn border-2 border-on-accent/40 px-4 text-[15px] font-bold transition-transform duration-200 ease-liquid active:scale-[0.97] active:bg-on-accent/10'
+
 function SessionCard({
   active,
   rotation,
@@ -164,15 +170,27 @@ function SessionCard({
   const { start, starting } = useStartWorkout()
   const [changing, setChanging] = useState(false)
 
-  if (!active) {
+  if (!active || active.days.length === 0) {
     return (
       <HeroCard>
         <p className="text-[12px] font-extrabold uppercase tracking-[0.12em]">Training</p>
-        <h2 className="h-display mt-1 text-[40px]">No routines yet</h2>
-        <p className="mt-1 text-[14px] font-semibold">Build a routine from your favourite exercises, or start from a template.</p>
-        <ButtonLink to="/train/routine/new" variant="dark" block className="mt-4">
-          Create routine
+        <h2 className="h-display mt-1 text-[40px]">{active ? 'No routines yet' : 'No plan yet'}</h2>
+        <p className="mt-1 text-[14px] font-semibold">
+          {active
+            ? `${active.split.name || 'Your plan'} is empty. Add a routine, or choose another plan.`
+            : 'Start from a template, import a plan designed with AI, or build your own.'}
+        </p>
+        <ButtonLink to={active ? '/train/routine/new' : '/train/split'} variant="dark" block className="mt-4">
+          {active ? 'Create routine' : 'Use a template'}
         </ButtonLink>
+        <div className="mt-2 flex gap-2">
+          <Link to="/train/import" className={cx(OUTLINE, 'flex-1')}>
+            Import plan
+          </Link>
+          <Link to={active ? '/train/split' : '/train/routine/new'} className={cx(OUTLINE, 'flex-1')}>
+            {active ? 'Edit plan' : 'Create routine'}
+          </Link>
+        </div>
       </HeroCard>
     )
   }
@@ -304,7 +322,7 @@ function PlannedSession({
             type="button"
             onClick={onChange}
             aria-label="Change routine"
-            className="flex h-12 shrink-0 items-center gap-2 rounded-btn border-2 border-on-accent/40 px-4 text-[15px] font-bold transition-transform duration-200 ease-liquid active:scale-[0.97] active:bg-on-accent/10"
+            className={cx(OUTLINE, 'shrink-0')}
           >
             <ArrowDownUp size={18} aria-hidden="true" />
             Change

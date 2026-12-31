@@ -16,6 +16,7 @@ import { useActiveSplit, useExerciseMap, type ActiveSplit } from '../../hooks/us
 import { uid } from '../../lib/id'
 import { WEEK_ORDER, WEEKDAY_SHORT } from '../../lib/date'
 import { ExercisePickerSheet } from '../exercises/ExercisePickerSheet'
+import { DeletePlan } from './DeletePlan'
 import { ExercisePlanList } from './ExercisePlanList'
 import { LinedUpActions, NextPlans, PlanLength } from './PlanLength'
 import { PlanSheet } from './PlanSheet'
@@ -237,6 +238,8 @@ function Editor({ plan, linedUp, exercises }: { plan: ActiveSplit; linedUp: bool
       </section>
 
       {!linedUp && <OtherPlans active={plan} />}
+
+      {!linedUp && line && <DeletePlan name={split.name} next={line.queue[0]?.split.name ?? null} />}
 
       <ExercisePickerSheet
         open={pickerDay !== undefined}
